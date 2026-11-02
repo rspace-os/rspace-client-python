@@ -192,6 +192,10 @@ All notable changes to this project will be documented in this file
 
 ## 2.7.4 2026-08-26
 
+- Fixed `notebook_sync` raising `UnboundLocalError` when the notebook name
+  could not be calculated. A bare `except:` around the lookup compared the
+  name with `None` instead of assigning it.
+
 - Gallery upload routing and section-mismatch handling (PR #56): clearer
   `GallerySectionMismatch` exception, optional `on_mismatch="reroute"`
   policy to auto-reroute uploads into the server-chosen section, `upload()` now
