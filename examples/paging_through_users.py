@@ -51,8 +51,8 @@ def delete_users():
         deletelog.close()
 
 
-# Parse command line parameters
-client = rspace_client.utils.createELNClient()
+# Reads RSPACE_URL and RSPACE_API_KEY from the environment
+client = rspace_client.utils.create_eln_client()
 
 # Simple search
 response = client.get_users(

@@ -11,7 +11,7 @@ import rspace_client
 from rspace_client.inv.inv import ExtraField, RelationType
 from rspace_client.inv.template_builder import TemplateBuilder
 
-inv_api = rspace_client.utils.createInventoryClient()
+inv_api = rspace_client.utils.create_inventory_client()
 
 # Two samples: one will link to the other.
 target = inv_api.create_sample("Reference material")

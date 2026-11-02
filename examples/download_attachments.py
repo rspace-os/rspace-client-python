@@ -4,9 +4,8 @@ import sys
 
 import rspace_client
 
-# Parse command line parameters
-# Parse command line parameters
-client = rspace_client.utils.createELNClient()
+# Reads RSPACE_URL and RSPACE_API_KEY from the environment
+client = rspace_client.utils.create_eln_client()
 
 print("Document ID to search for (for example, numeric id 123 or global ID SD123)?")
 document_id = sys.stdin.readline().strip()
@@ -29,5 +28,5 @@ try:
         print("There are no attached files.")
 except ValueError as e:
     print(e)
-except rspace_client.Client.ApiError as e:
+except rspace_client.ApiError as e:
     print(e)

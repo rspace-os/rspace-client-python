@@ -20,12 +20,14 @@ from .exceptions import (
     RSpaceError,
 )
 from .inv.inv import InventoryClient
-from .utils import createELNClient
+from .utils import create_eln_client, create_inventory_client, createELNClient
 
 __all__ = [
     "ELNClient",
     "InventoryClient",
     "AdvancedQueryBuilder",
+    "create_eln_client",
+    "create_inventory_client",
     "createELNClient",
     "FieldContent",
     "notebook_sync",

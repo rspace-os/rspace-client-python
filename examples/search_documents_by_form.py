@@ -6,7 +6,7 @@ import sys
 
 import rspace_client
 
-client = rspace_client.utils.createELNClient()
+client = rspace_client.utils.create_eln_client()
 
 print("Form ID to search for (for example, FM123)?")
 form_id = sys.stdin.readline().strip()

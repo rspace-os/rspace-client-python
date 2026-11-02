@@ -17,7 +17,7 @@ from rspace_client.inv.inv import (
     SamplePost,
 )
 
-cli = rspace_client.utils.createInventoryClient()
+cli = rspace_client.utils.create_inventory_client()
 
 # %%
 

@@ -8,7 +8,7 @@ Created on Mon Oct 18 20:23:16 2021
 import rspace_client
 from rspace_client.inv.inv import Barcode, BarcodeFormat
 
-inv_api = rspace_client.utils.createInventoryClient()
+inv_api = rspace_client.utils.create_inventory_client()
 
 print("Creating a sample")
 

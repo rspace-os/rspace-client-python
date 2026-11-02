@@ -192,6 +192,21 @@ All notable changes to this project will be documented in this file
 
 ## 2.7.4 2026-08-26
 
+- Added `create_eln_client()` and `create_inventory_client()`, exported from
+  `rspace_client`. They take `server` and `api_key` arguments, fall back to
+  the `RSPACE_URL` and `RSPACE_API_KEY` environment variables, and pass any
+  other keyword arguments (such as `timeout`) to the client. The example
+  scripts now use them and read their connection details from those
+  variables instead of the command line. This also fixes
+  `examples/tree_upload.py`, which failed at startup because it called
+  `rspace_client.Client`, a name the package no longer exports. It no longer
+  takes the server and API key as positional arguments.
+  `examples/download_attachments.py` caught `rspace_client.Client.ApiError`
+  for the same reason, and now catches `rspace_client.ApiError`.
+
+  Deprecated: `createELNClient()` and `createInventoryClient()`, which parse
+  `sys.argv`, now emit a `DeprecationWarning` and will be removed in 3.0.
+
 - Fixed `notebook_sync` raising `UnboundLocalError` when the notebook name
   could not be calculated. A bare `except:` around the lookup compared the
   name with `None` instead of assigning it.

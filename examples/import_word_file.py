@@ -4,8 +4,8 @@ import os
 
 import rspace_client
 
-# Parse command line parameters
-client = rspace_client.utils.createELNClient()
+# Reads RSPACE_URL and RSPACE_API_KEY from the environment
+client = rspace_client.utils.create_eln_client()
 folder_id = client.create_folder("Word Import Folder")["id"]
 print(
     "Importing an example word file in 'resources' folder : {}".format(

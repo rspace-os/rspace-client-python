@@ -7,9 +7,8 @@ import rspace_client
 from rspace_client.eln import filetree_importer
 from rspace_client.eln.dcs import DocumentCreationStrategy as DCS
 
-# Parse command line parameters
-# Parse command line parameters
-client = rspace_client.utils.createELNClient()
+# Reads RSPACE_URL and RSPACE_API_KEY from the environment
+client = rspace_client.utils.create_eln_client()
 
 
 # Import a directory of files

@@ -8,8 +8,8 @@ def print_forms(response):
         print(form["globalId"], form["name"])
 
 
-# Parse command line parameters
-client = rspace_client.utils.createELNClient()
+# Reads RSPACE_URL and RSPACE_API_KEY from the environment
+client = rspace_client.utils.create_eln_client()
 
 
 print("Creating a folder:")

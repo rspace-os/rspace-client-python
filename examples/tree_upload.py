@@ -15,10 +15,15 @@ You can use it as an example of code to walk a tree of folders containing files,
 become RSpace documents, and images, which will be uploaded to RSpace as a tree of folders of documents
 in the Workspace and trees of folders of images and files in the Gallery sections.
 It ignores any .pdfs so if you need any of those uploaded then rename them to .PDF.
-By default it simulates the API calls rather than running them, so you can generate a log
-file with listings of what it will do when run with api_simulate set to False
-In API simulate mode it still needs all the command line parameters, but it won't actually
-interact with the RSpace specified (and that may not need to be a valid RSpace)
+Run it with --simulate first to simulate the API calls rather than running them, so you can
+generate a log file with listings of what it will do when run without --simulate.
+It reads the RSpace server URL and API key from the RSPACE_URL and RSPACE_API_KEY environment
+variables. In simulate mode it still needs those and all the command line parameters, but it
+won't actually interact with the RSpace specified (and that may not need to be a valid RSpace)
+
+Usage:
+    python3 tree_upload.py [--simulate] srcDir workspaceFolder sharedFolder \
+        galleryDocFolder galleryImageFolder wordImportImageFolder
 
 This script will log progress in a log file. Please do not delete this file while the script is running.
 This log file can be used to resume an import in the case that an initial import was interrupted by network error
@@ -56,14 +61,6 @@ parser.add_argument(
     "-s",
     help="Use this flag to run in simulation mode",
     action="store_true",
-)
-parser.add_argument(
-    "server",
-    help="RSpace server URL (for example, https://community.researchspace.com)",
-    type=str,
-)
-parser.add_argument(
-    "apiKey", help="RSpace API key can be found on 'My Profile'", type=str
 )
 parser.add_argument("srcDir", help="Root of uplod, for example 'eCAT''", type=str)
 parser.add_argument(
@@ -292,7 +289,7 @@ if ResumeMode:
 else:
     initialiseLogFile()
 
-client = rspace_client.Client(args.server, args.apiKey)
+client = rspace_client.create_eln_client()
 
 
 if ResumeMode:

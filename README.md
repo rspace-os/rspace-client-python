@@ -64,7 +64,7 @@ Full worked examples for every feature above are in the **[Usage Guide](docs/usa
 
 ## Examples & notebooks
 
-Runnable scripts in [`examples/`](examples) (run with `python3 examples/<script>.py $RSPACE_URL $RSPACE_API_KEY` from that folder):
+Runnable scripts in [`examples/`](examples). Set `RSPACE_URL` and `RSPACE_API_KEY` as in the quick start, then `cd examples` and run `python3 <script>.py`:
 
 | Script                          | What it demonstrates                                                                  |
 | ------------------------------- | ------------------------------------------------------------------------------------- |
