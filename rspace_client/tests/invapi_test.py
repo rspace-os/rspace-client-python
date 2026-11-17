@@ -16,6 +16,49 @@ import rspace_client.tests.base_test as base
 from rspace_client.inv import inv, sample_builder2, template_builder
 from rspace_client.inv import quantity_unit as qu
 
+# The settings the DataCite integration tests write to a server, as
+# (username, server URL, repository prefix). Settings matching one of these
+# exactly were left by an earlier run, perhaps one interrupted before it could
+# disable DataCite again, so they are ours to reuse.
+_DATACITE_TEST_SETTINGS = (
+    ("test_user", "https://api.test.datacite.org", "10.12345"),
+    (
+        "definitely_invalid_user",
+        "https://invalid-nonexistent-datacite-server-12345.com",
+        "99.99999",
+    ),
+)
+
+
+def datacite_settings_conflict(settings: dict) -> str | None:
+    """
+    Returns why the DataCite integration tests must not run against a server
+    holding these IGSN_DATACITE settings, or None if they are safe to run.
+
+    The server never returns a stored password: ``password`` is None when a
+    secret is stored and "" when there is none. Anything that is not blank and
+    does not exactly match what the tests write is treated as real.
+    """
+    ours = (
+        settings.get("username"),
+        settings.get("serverUrl"),
+        settings.get("repositoryPrefix"),
+    ) in _DATACITE_TEST_SETTINGS
+    if ours:
+        return None
+    blank = (
+        settings.get("enabled") != "true"
+        and not settings.get("username")
+        and not settings.get("repositoryPrefix")
+        and settings.get("password") == ""
+    )
+    if blank:
+        return None
+    return (
+        "DataCite is configured on this server; these tests would "
+        "overwrite its settings and cannot restore the password"
+    )
+
 
 @pytest.mark.integration
 class InventoryApiTest(base.BaseApiTest):
@@ -983,27 +1026,15 @@ class InventoryApiTest(base.BaseApiTest):
         updated = self.invapi.add_extra_fields(instrument["globalId"], ef1)
         self.assertEqual(1, len(updated["extraFields"]))
 
-    # Usernames the DataCite tests below write, so a server they have already
-    # run against does not count as having real DataCite settings.
-    _DATACITE_TEST_USERNAMES = ("test_user", "definitely_invalid_user")
-
     def _skip_if_datacite_configured(self):
         """
         The DataCite tests overwrite the server's DataCite settings. The API
-        no longer returns the stored password, so real settings could not be
-        put back afterwards: skip rather than clobber them.
+        never returns the stored password, so real settings could not be put
+        back afterwards: skip rather than clobber them.
         """
-        settings = self.invapi.get_datacite_settings()
-        username = settings.get("username")
-        if username in self._DATACITE_TEST_USERNAMES:
-            # Left by an earlier run of these tests, perhaps one that was
-            # interrupted before it could disable DataCite again: ours to reuse.
-            return
-        if settings.get("enabled") == "true" or username:
-            self.skipTest(
-                "DataCite is configured on this server; these tests would "
-                "overwrite its settings and cannot restore the password"
-            )
+        reason = datacite_settings_conflict(self.invapi.get_datacite_settings())
+        if reason:
+            self.skipTest(reason)
 
     def test_update_datacite_settings_enabled(self):
         """
@@ -1119,6 +1150,13 @@ class InventoryApiTest(base.BaseApiTest):
         self.assertIn("enabled", result)
         self.assertIn("serverUrl", result)
         self.assertIn("repositoryPrefix", result)
+        # datacite_settings_conflict() relies on the password never being
+        # returned: None when a secret is stored, "" when there is none.
+        self.assertIn("password", result)
+        self.assertTrue(
+            result["password"] is None or result["password"] == "",
+            "the server must not return a stored DataCite password",
+        )
 
     def test_add_link_extra_field(self):
         target = self.invapi.create_sample(base.random_string())
@@ -1369,3 +1407,52 @@ class LinkFieldUnitTest(unittest.TestCase):
             template_builder.TemplateBuilder("t", "ml").link(
                 "links", allowed_relation_types=["NotARelation"]
             )
+
+
+class DataCiteGuardUnitTest(unittest.TestCase):
+    """Offline checks for the guard that protects a server's DataCite settings."""
+
+    @staticmethod
+    def _settings(**overrides):
+        base_settings = {
+            "provider": "IGSN_DATACITE",
+            "serverUrl": "https://api.datacite.org",
+            "username": "",
+            "password": "",
+            "repositoryPrefix": "",
+            "enabled": "false",
+        }
+        return {**base_settings, **overrides}
+
+    def test_blank_settings_are_safe(self):
+        self.assertIsNone(datacite_settings_conflict(self._settings()))
+
+    def test_leftover_from_interrupted_run_is_reused(self):
+        leftover = self._settings(
+            enabled="true",
+            username="test_user",
+            password=None,
+            serverUrl="https://api.test.datacite.org",
+            repositoryPrefix="10.12345",
+        )
+        self.assertIsNone(datacite_settings_conflict(leftover))
+
+    def test_test_username_on_a_real_server_is_not_reused(self):
+        real = self._settings(
+            enabled="true",
+            username="test_user",
+            password=None,
+            repositoryPrefix="10.99999",
+        )
+        self.assertIsNotNone(datacite_settings_conflict(real))
+
+    def test_other_username_is_not_reused(self):
+        real = self._settings(enabled="true", username="acme", password=None)
+        self.assertIsNotNone(datacite_settings_conflict(real))
+
+    def test_stored_secret_without_username_is_not_reused(self):
+        self.assertIsNotNone(datacite_settings_conflict(self._settings(password=None)))
+
+    def test_disabled_but_saved_credentials_are_not_reused(self):
+        saved = self._settings(username="acme", password=None, repositoryPrefix="10.1")
+        self.assertIsNotNone(datacite_settings_conflict(saved))
