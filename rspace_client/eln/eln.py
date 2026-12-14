@@ -578,7 +578,7 @@ class ELNClient(ClientBase):
         Exports  record selection and downloads the exported archive to a specified location.
         :param export_format: 'xml' or 'html'
         :param file_path: can be either a directory or a new file in an existing directory
-        :param uid: id of a user or a group depending on the scope (current user or group will be used if not provided)
+        :param item_ids: ids of the records to export
         :param include_revision_history: whether to include all revisions
         :param wait_between_requests: seconds to wait between job status requests (30 seconds default)
         :return: file path to the downloaded export archive
@@ -666,9 +666,9 @@ class ELNClient(ClientBase):
         :param scope: 'user' or 'group'
         :param file_path: can be either a directory or a new file in an existing directory
         :param uid: id of a user or a group depending on the scope (current user or group will be used if not provided)
-        :param include_revision_history: whether to include all revisions
+        :param include_revisions: whether to include all revisions
         :param wait_between_requests: seconds to wait between job status requests (30 seconds default)
-        :param an optional file-path to a writable log file, to log progress.
+        :param progress_log: an optional file-path to a writable log file, to log progress.
         :return: file path to the downloaded export archive.
         """
         return self.download_export(
@@ -698,9 +698,9 @@ class ELNClient(ClientBase):
         :param scope: 'user' or 'group'
         :param file_path: can be either a directory or a new file in an existing directory
         :param uid: id of a user or a group depending on the scope (current user or group will be used if not provided)
-        :param include_revision_history: whether to include all revisions
+        :param include_revisions: whether to include all revisions
         :param wait_between_requests: seconds to wait between job status requests (30 seconds default)
-        :param an optional file-path to a writable log file, to log progress.
+        :param progress_log: an optional file-path to a writable log file, to log progress.
         :return: file path to the downloaded export archive.
         """
         self._log_progress(
@@ -885,7 +885,7 @@ class ELNClient(ClientBase):
     def delete_folder(self, folder_id: int | str) -> requests.Response:
         """
         Deletes a folder or notebook by its ID.
-        :param form_id: numeric Folder/Notebook ID or global ID
+        :param folder_id: numeric Folder/Notebook ID or global ID
         """
         return self.doDelete("folders", folder_id)
 
@@ -906,12 +906,12 @@ class ELNClient(ClientBase):
     ) -> dict[str, Any]:
         """
         Lists contents of a folder by its ID.
-        :param folder_id. Optional folderId. If none, will return listing of Home Folder
+        :param folder_id: Optional folderId. If none, will return listing of Home Folder
         :param typesToInclude: An optional list of any of 'folder', 'notebook' or 'document'. Results
          will be restricted to these types
         :param page_size: optional number of records per page (the server default applies otherwise);
          follow the response's 'next' link for further pages
-        :return a paginated folder listing
+        :return: a paginated folder listing
         """
         typesToInclude = typesToInclude or []
         url = f"/folders/tree/{folder_id}" if folder_id is not None else "/folders/tree"
@@ -950,7 +950,7 @@ class ELNClient(ClientBase):
         :param file: The Word file to import
         :param folder_id: Optionally, the ID of a folder in which to create the
          new document
-        :param folder_id: Optionally, the ID of a folder in the image gallery
+        :param image_folder_id: Optionally, the ID of a folder in the image gallery
          into which images extracted from Word documents will be placed. By default, these
           will be placed in the top-level of the Gallery.
         """

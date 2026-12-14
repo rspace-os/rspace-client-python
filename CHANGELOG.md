@@ -18,6 +18,10 @@ All notable changes to this project will be documented in this file
   `revisionsCount` and `revisions`, `add_items_to_list_container` a
   `BulkOperationResult`; the ELN delete methods and `unshareItem` return the
   `requests.Response` they always returned.
+- `rspace_client.eln` and `rspace_client.inv` are now regular packages with an
+  `__init__.py`, so tools that read the package statically (documentation generators,
+  griffe) can find them. Several `ELNClient` docstrings named parameters the methods do
+  not have; they now match the signatures.
 
 - New `rspace_client.fs`: RSpace as an [fsspec](https://filesystem-spec.readthedocs.io)
   filesystem. `RSpaceFilesystem` mounts `gallery/`, `inventory/` and `workspace/` (Gallery
