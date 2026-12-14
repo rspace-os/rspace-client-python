@@ -8,6 +8,17 @@ All notable changes to this project will be documented in this file
 
 ## Unreleased
 
+- The package is now typed (PEP 561): it ships `py.typed`, so mypy, pyright and IDEs
+  check calls against its annotations instead of treating it as `Any`. Every public
+  method of `ELNClient`, `InventoryClient` and `rspace_client.fs` has parameter and
+  return types, and parameters that default to `None` are typed `X | None`.
+  Projects that type-check may see new errors where they pass a wrong type, and
+  should no longer need `ignore_missing_imports` for `rspace_client`. Corrected
+  return types: `InventoryClient.get_instrument_revisions` returns a dict with
+  `revisionsCount` and `revisions`, `add_items_to_list_container` a
+  `BulkOperationResult`; the ELN delete methods and `unshareItem` return the
+  `requests.Response` they always returned.
+
 - New `rspace_client.fs`: RSpace as an [fsspec](https://filesystem-spec.readthedocs.io)
   filesystem. `RSpaceFilesystem` mounts `gallery/`, `inventory/` and `workspace/` (Gallery
   folders and files; Inventory benches, containers, samples, subsamples, templates and
