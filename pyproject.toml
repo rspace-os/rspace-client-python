@@ -26,6 +26,7 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Software Development :: Libraries",
 ]
 dependencies = [
@@ -45,6 +46,7 @@ Repository = "https://github.com/rspace-os/rspace-client-python"
 Documentation = "https://github.com/rspace-os/rspace-client-python"
 
 [tool.poetry]
+requires-poetry = ">=2.3" # [dependency-groups] needs 2.2; 2.2 sees locks from 2.3+ as stale
 packages = [{ include = "rspace_client" }]
 exclude = ["examples/*", "rspace_client/tests/*"]
 

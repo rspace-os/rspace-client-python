@@ -66,7 +66,7 @@ All notable changes to this project will be documented in this file
   malformed listing instead of treating it as empty.
 
 - Moved `pyproject.toml` to the standard PEP 621 `[project]` table, built
-  with Poetry 2.x.
+  with Poetry 2.3 or later. Python 3.14 is now tested and listed as supported.
 
   Potentially breaking:
   - Python 3.9 is no longer supported. The minimum is now 3.10.
@@ -93,7 +93,9 @@ All notable changes to this project will be documented in this file
   parentheses.
 
 - `Workbench.capacity()` returns `sys.maxsize` (unlimited, like
-  `ListContainer`). It used to return `None`.
+  `ListContainer`). It used to return `None`. On the base `Container` class,
+  which `Container.of` never returns, `capacity()` now raises
+  `NotImplementedError`.
 
 - Fixed `Sample.wherep()` returning a `set` instead of the documented `list`.
 
@@ -130,6 +132,8 @@ All notable changes to this project will be documented in this file
 - Added Dependabot for pip and GitHub Actions updates. The pre-commit hooks
   run the ruff and mypy pinned in `pyproject.toml`, so they always match CI.
 
+## 2.7.4 2026-08-26
+
 - Gallery upload routing and section-mismatch handling (PR #56): clearer
   `GallerySectionMismatch` exception, optional `on_mismatch="reroute"`
   policy to auto-reroute uploads into the server-chosen section, `upload()` now
@@ -143,8 +147,6 @@ All notable changes to this project will be documented in this file
   `import_subsamples_csv`, plus a new `ImportRecordType` enum. Supports samples,
   subsamples and LIST containers; Instruments and Instrument Templates cannot be
   imported from CSV. See `examples/import_inventory_csv.py`.
-
-## 2.7.4 2026-08-26
 
 - reliability improvements, more robust error handling, increased test coverage
 

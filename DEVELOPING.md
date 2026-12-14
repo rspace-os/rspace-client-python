@@ -11,7 +11,7 @@ conda env create -f environment.yaml
 conda activate rspace-client
 ``` 
 
-We use `poetry` (2.x) for dependency management. [Install Poetry](https://python-poetry.org/docs/#installation)
+We use `poetry` (2.3 or later) for dependency management. [Install Poetry](https://python-poetry.org/docs/#installation)
 
 From this directory, run 
 
@@ -88,12 +88,22 @@ reaches `main`, and the release workflow refuses any tag that isn't on `main`.
 - Get a clean test run.
 - Make sure `CHANGELOG.md` has exactly one `## Unreleased` section, and that it names the required
   RSpace version.
-- Run `./release.sh <new-version>`, for example `./release.sh 2.8.0`. It refuses to run unless you
-  are on `main`, with no uncommitted changes and level with `origin/main`. It renames
+- Run `./release.sh <new-version>`, for example `./release.sh 2.8.0`. The version must be `X.Y.Z`,
+  and the tag `v<new-version>` must not exist locally or on `origin`. The script also refuses to
+  run unless you are on `main`, with no uncommitted changes and level with `origin/main`. It renames
   `## Unreleased` to the version and date, sets the version with `poetry version` (`pyproject.toml`
-  is the only file that holds it), commits, and creates the tag `v<new-version>`.
+  is the only file that holds it), commits, and creates the tag `v<new-version>`. Nothing is pushed
+  yet, so you can still undo it with `git tag -d v<new-version> && git reset --hard HEAD~1`.
 - Push the commit and the tag: `git push origin main && git push origin v<new-version>`.
-- The tag push starts `.github/workflows/release.yml`. It stops if the tag isn't on `main` or doesn't
-  match the `pyproject.toml` version, runs ruff, mypy and the unit tests, builds the sdist and wheel,
-  and publishes them to PyPI with [Trusted Publishing](https://docs.pypi.org/trusted-publishers/),
-  so you don't need an API token.
+- The tag push starts `.github/workflows/release.yml`. Its build job stops if the tag isn't on
+  `main`, runs ruff, mypy and the unit tests, stops if the tag doesn't match the `pyproject.toml`
+  version, and builds the sdist and wheel. Its publish job runs in the `pypi` GitHub environment and
+  uploads them to PyPI with [Trusted Publishing](https://docs.pypi.org/trusted-publishers/), so you
+  don't need an API token. If the environment requires reviewers, approve the run in the Actions tab.
+
+One-time setup, done by a repository admin before the first release from this workflow:
+
+- In GitHub, create the `pypi` environment (Settings > Environments). Add required reviewers and
+  limit deployments to tags matching `v*`.
+- On PyPI, add a GitHub trusted publisher to `rspace-client` (Manage > Publishing) with owner
+  `rspace-os`, repository `rspace-client-python`, workflow `release.yml` and environment `pypi`.

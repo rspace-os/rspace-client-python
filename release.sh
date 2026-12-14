@@ -10,6 +10,15 @@ if [[ -z "$new" ]] ; then
   echo "Usage: $0 newversion"
   exit 1
 fi
+if [[ ! "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ; then
+  echo "Version must be X.Y.Z, got '$new'"
+  exit 1
+fi
+if git rev-parse -q --verify "refs/tags/v$new" >/dev/null \
+  || git ls-remote --exit-code --tags origin "refs/tags/v$new" >/dev/null ; then
+  echo "Tag v$new already exists locally or on origin"
+  exit 1
+fi
 reldate=$(date +%Y-%m-%d)
 
 branch=$(git rev-parse --abbrev-ref HEAD)
@@ -39,8 +48,6 @@ rm CHANGELOG.md.bak
 
 echo "Bumping pyproject.toml version"
 poetry version "$new"
-
-poetry run ruff format rspace_client examples
 
 echo "Committing and tagging"
 git commit -am "Release $new"
