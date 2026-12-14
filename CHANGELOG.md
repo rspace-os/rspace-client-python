@@ -90,6 +90,11 @@ All notable changes to this project will be documented in this file
   top folder is still named as given (a symlinked directory after the link), except that
   `import_tree(".")`, `"./"` and `".."` now use the directory's real name, not `.` or `..`.
   Keys in `path2Id` keep the path as given, without the trailing slash.
+- Fixed `inv.SearchFilter`: comparing two filters with `==` raised `AttributeError`, and
+  `repr()` raised `KeyError` unless both a deleted-item filter and an owner were set (and
+  then quoted the owner twice). Filters with the same settings are now equal, and `repr()`
+  shows the constructor call, e.g. `SearchFilter(deleted_item_filter=DeletedItemFilter.EXCLUDE,
+  owned_by='user1a')`.
 
 - Moved `pyproject.toml` to the standard PEP 621 `[project]` table, built
   with Poetry 2.3 or later. Python 3.14 is now tested and listed as supported.

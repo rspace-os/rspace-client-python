@@ -556,15 +556,17 @@ class SearchFilter:
         return f"{str(self.data)}"
 
     def __repr__(self):
-        return f"{self.__class__.__name__}({self.data['deletedItems']!r}, '{self.data['ownedBy']!r}')"
+        deleted = self.data.get("deletedItems")
+        deleted_arg = f"DeletedItemFilter.{deleted}" if deleted else "None"
+        args = [f"deleted_item_filter={deleted_arg}"]
+        if "ownedBy" in self.data:
+            args.append(f"owned_by={self.data['ownedBy']!r}")
+        return f"{self.__class__.__name__}({', '.join(args)})"
 
     def __eq__(self, other):
         if not isinstance(other, self.__class__):
             return False
-        return (
-            self.deleted_item_filter == other.deleted_item_filter
-            and self.data["ownedBy"] == other.data["ownedBy"]
-        )
+        return self.data == other.data
 
 
 class ResultType(Enum):
