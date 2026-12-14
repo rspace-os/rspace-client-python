@@ -155,6 +155,10 @@ All notable changes to this project will be documented in this file
   which `Container.of` never returns, `capacity()` now raises
   `NotImplementedError`.
 
+- `Container.accept_subsamples()` and `accept_containers()` always return a
+  `bool`. A `null` `canStoreSamples` or `canStoreContainers` flag now gives
+  `False` instead of `None`.
+
 - Fixed `Sample.wherep()` returning a `set` instead of the documented `list`.
 
   Potentially breaking: code that calls `.add()` on the result, uses set
