@@ -397,7 +397,7 @@ class InventoryFilesystem(RSpaceFSBase):
         if target.kind == "field":
             self._require_empty_field(target, path)
         result = self.inv_client.attach_gallery_file_by_global_id(
-            target.gid, media_file_gid
+            target.require_gid(), media_file_gid
         )
         self.invalidate_cache()
         return result

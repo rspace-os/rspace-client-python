@@ -166,13 +166,13 @@ class GallerySectionMismatch(ApiError):
 
     def __init__(
         self,
-        message,
+        message: str,
         *,
-        folder_section=None,
-        folder_global_id=None,
-        file_media_type=None,
-        response_status_code=None,
-    ):
+        folder_section: str | None = None,
+        folder_global_id: str | None = None,
+        file_media_type: str | None = None,
+        response_status_code: int | None = None,
+    ) -> None:
         super().__init__(message, response_status_code=response_status_code)
         self.folder_section = folder_section
         self.folder_global_id = folder_global_id
@@ -196,7 +196,7 @@ class Placement:
     requested_path: str | None = None
 
 
-def folder_section(eln_client: eln.ELNClient, folder_id) -> str | None:
+def folder_section(eln_client: eln.ELNClient, folder_id: int | str) -> str | None:
     """The Gallery section (mediaType) a folder belongs to, or None if it cannot be
     determined. Best-effort: never raises, so it cannot mask the real outcome of an upload."""
     try:
@@ -333,7 +333,7 @@ class GalleryFilesystem(RSpaceFSBase):
                 )
         return self._gallery_id
 
-    def _all_records(self, folder_id) -> Iterator[dict]:
+    def _all_records(self, folder_id: int | str | None) -> Iterator[dict]:
         """Stream a folder's contents, following the tree listing's 'next' links only as
         far as the consumer reads."""
         first_page = self.eln_client.list_folder_tree(
@@ -351,7 +351,7 @@ class GalleryFilesystem(RSpaceFSBase):
             return Target("file", gid=gid)
         raise FileNotFoundError(errno.ENOENT, f"{path!r} not found", path)
 
-    def _folder_id(self, path: str):
+    def _folder_id(self, path: str) -> int | str:
         """Numeric folder id for a directory path (root -> Gallery root)."""
         target = self._resolve(path)
         if target.kind == "root":
@@ -371,7 +371,7 @@ class GalleryFilesystem(RSpaceFSBase):
         )
         return self._scan_records(folder_id, self.fetch_sizes and not names_only)
 
-    def _scan_records(self, folder_id, want_sizes: bool) -> Iterator[dict]:
+    def _scan_records(self, folder_id: int | str, want_sizes: bool) -> Iterator[dict]:
         # One listing call per directory, plus one record fetch per file when sizes are
         # wanted: folder-tree items carry no size and consumers such as Galaxy require an
         # integer size for every file.
@@ -417,7 +417,11 @@ class GalleryFilesystem(RSpaceFSBase):
 
     @writes
     def mkdir(
-        self, path: str, create_parents: bool = True, exist_ok: bool = False, **kwargs
+        self,
+        path: str,
+        create_parents: bool = True,
+        exist_ok: bool = False,
+        **kwargs: Any,
     ) -> None:
         path = self._strip_protocol(path)
         if paths.is_root(path):

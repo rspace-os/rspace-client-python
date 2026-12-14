@@ -4,10 +4,15 @@ Define SampleTemplates and InstrumentTemplates using a Builder pattern
 
 import datetime as dt
 import numbers
+from typing import Any, TypeVar
 from urllib.parse import urlparse
 
 from rspace_client.inv.inv import RelationType
 from rspace_client.inv.quantity_unit import QuantityUnit
+
+# Lets the chaining methods return the subclass they were called on, so
+# TemplateBuilder(...).string(...).build() type-checks (typing.Self needs 3.11).
+_FDB = TypeVar("_FDB", bound="FieldDefinitionBuilder")
 
 
 class FieldDefinitionBuilder:
@@ -18,15 +23,17 @@ class FieldDefinitionBuilder:
 
     numeric = int | float
 
-    def __init__(self):
-        self.fields = []
+    def __init__(self) -> None:
+        self.fields: list[dict[str, Any]] = []
 
-    def _set_name(self, name: str, f_type: str):
+    def _set_name(self, name: str, f_type: str) -> dict[str, Any]:
         if len(name) == 0:
             raise ValueError("Name cannot be empty or None")
         return {"name": name, "type": f_type}
 
-    def radio(self, name: str, options: list, selected: str | None = None):
+    def radio(
+        self: _FDB, name: str, options: list, selected: str | None = None
+    ) -> _FDB:
         """
         Parameters
         ----------
@@ -48,7 +55,9 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def choice(self, name: str, options: list, selected: list | None = None):
+    def choice(
+        self: _FDB, name: str, options: list, selected: list | None = None
+    ) -> _FDB:
         """
         Parameters
         ----------
@@ -73,21 +82,21 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def string(self, name: str, default: str | None = None):
+    def string(self: _FDB, name: str, default: str | None = None) -> _FDB:
         f = self._set_name(name, "String")
         if default is not None:
             f["content"] = default
         self.fields.append(f)
         return self
 
-    def text(self, name: str, default: str | None = None):
+    def text(self: _FDB, name: str, default: str | None = None) -> _FDB:
         f = self._set_name(name, "Text")
         if default is not None:
             f["content"] = default
         self.fields.append(f)
         return self
 
-    def number(self, name: str, default: numeric | None = None):
+    def number(self: _FDB, name: str, default: numeric | None = None) -> _FDB:
         """
         Parameters
         ----------
@@ -118,7 +127,9 @@ class FieldDefinitionBuilder:
 
     ## TODO date, time, URI, attachment?
 
-    def date(self, name: str, isodate: dt.date | dt.datetime | str | None = None):
+    def date(
+        self: _FDB, name: str, isodate: dt.date | dt.datetime | str | None = None
+    ) -> _FDB:
         """
 
         Parameters
@@ -154,7 +165,9 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def time(self, name: str, isotime: dt.date | dt.time | str | None = None):
+    def time(
+        self: _FDB, name: str, isotime: dt.date | dt.time | str | None = None
+    ) -> _FDB:
         """
 
         Parameters
@@ -188,7 +201,7 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def attachment(self, name: str, desc: str | None = None):
+    def attachment(self: _FDB, name: str, desc: str | None = None) -> _FDB:
         """
         Parameters
         ----------
@@ -208,7 +221,7 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def uri(self, name: str, uri: str | None = None):
+    def uri(self: _FDB, name: str, uri: str | None = None) -> _FDB:
         """
         Parameters
         ----------
@@ -236,11 +249,11 @@ class FieldDefinitionBuilder:
         return self
 
     def link(
-        self,
+        self: _FDB,
         name: str,
         allowed_relation_types: list | None = None,
         mandatory: bool = False,
-    ):
+    ) -> _FDB:
         """
         Defines a Link field: samples created from this template hold typed,
         versioned links to other records.
@@ -280,10 +293,10 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def field_count(self):
+    def field_count(self) -> int:
         return len(self.fields)
 
-    def _fields(self):
+    def _fields(self) -> list[dict[str, Any]]:
         return self.fields
 
 
@@ -294,7 +307,9 @@ class TemplateBuilder(FieldDefinitionBuilder):
     The default unit is supplied as a String from a permitted list in class QuantityUnit. E.g. 'ml', 'g'.
     """
 
-    def __init__(self, name, defaultUnit, description=None):
+    def __init__(
+        self, name: str, defaultUnit: str, description: str | None = None
+    ) -> None:
         super().__init__()
         if not QuantityUnit.is_supported_unit(defaultUnit):
             raise ValueError(
@@ -319,7 +334,7 @@ class InstrumentTemplateBuilder(FieldDefinitionBuilder):
     it has no default unit.
     """
 
-    def __init__(self, name, description=None):
+    def __init__(self, name: str, description: str | None = None) -> None:
         super().__init__()
         self.name = name
         if description is not None:

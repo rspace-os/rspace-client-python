@@ -98,3 +98,16 @@ python_version = "3.10"
 ignore_missing_imports = true
 exclude = ["rspace_client/notebook_sync"]
 
+# Library code must be fully typed: it ships py.typed, so users' type checkers read
+# these signatures. Tests and examples are exempt. mypy applies the most specific
+# module pattern, so the tests override wins over rspace_client.*.
+[[tool.mypy.overrides]]
+module = ["rspace_client.*"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+
+[[tool.mypy.overrides]]
+module = ["rspace_client.tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+

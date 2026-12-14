@@ -89,11 +89,11 @@ def _document_lock(server: str, doc_gid: str) -> threading.Lock:
         return _document_locks.setdefault((server, doc_gid), threading.Lock())
 
 
-def _file_token(file_id) -> str:
+def _file_token(file_id: object) -> str:
     return f"<fileId={file_id}>"
 
 
-def _gallery_file_number(media_file_gid) -> str:
+def _gallery_file_number(media_file_gid: object) -> str:
     """The numeric part of a Gallery file id ('GL102' or '102' -> '102').
 
     The value ends up inside a document's HTML, so only a real file id is accepted: anything
@@ -106,7 +106,7 @@ def _gallery_file_number(media_file_gid) -> str:
     return match.group(1)
 
 
-def strip_file_references(content: str, file_id) -> str | None:
+def strip_file_references(content: str, file_id: object) -> str | None:
     """
     Remove everything in a field's HTML that references Gallery file ``file_id``:
     the literal ``<fileId=N>`` token the API accepts on write, and the markup the
@@ -308,7 +308,7 @@ class WorkspaceFilesystem(RSpaceFSBase):
         raw.pop("fields", None)
         return self._entry(raw, True, gid, writable=not document.get("signed"))
 
-    def _read_only_segment(self, name, gid: str, signed: bool) -> str:
+    def _read_only_segment(self, name: object, gid: str, signed: bool) -> str:
         """The field's path segment, marked when its document is locked.
 
         Only under the ``name`` style: the other two spell a segment so that a machine can
@@ -420,7 +420,11 @@ class WorkspaceFilesystem(RSpaceFSBase):
 
     @writes
     def mkdir(
-        self, path: str, create_parents: bool = True, exist_ok: bool = False, **kwargs
+        self,
+        path: str,
+        create_parents: bool = True,
+        exist_ok: bool = False,
+        **kwargs: Any,
     ) -> None:
         """Create a Workspace folder. Notebooks and documents are not created here."""
         path = self._strip_protocol(path)

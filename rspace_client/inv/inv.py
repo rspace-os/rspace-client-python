@@ -2882,18 +2882,21 @@ class InventoryClient(ClientBase):
         the server would treat its number as this type's (fields and documents
         are numbered separately), and answer with another record's data or a 404.
         """
+        record_id: str | int
         if isinstance(record, dict):
             from_dict = record.get("globalId") or record.get("id")
             if from_dict is None:
                 raise TypeError(
                     f"Could not interpret dict as an ELN {kind}: no 'globalId' or 'id'."
                 )
-            record = from_dict
+            record_id = from_dict
+        else:
+            record_id = record
         try:
-            return self._get_numeric_record_id(record, prefix=prefix)
+            return self._get_numeric_record_id(record_id, prefix=prefix)
         except ValueError:
             raise ValueError(
-                f"{record} is not an ELN {kind} ID (expected {prefix}123 or 123)"
+                f"{record_id} is not an ELN {kind} ID (expected {prefix}123 or 123)"
             ) from None
 
     def get_list_of_materials(self, lom_id: int) -> dict:

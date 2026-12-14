@@ -1,5 +1,5 @@
 import warnings
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from io import BytesIO
 from typing import Any, BinaryIO
 
@@ -20,7 +20,7 @@ from ..fs_utils import path_to_id
 
 
 class InventoryAttachmentInfo(Info):
-    def __init__(self, obj, *args, **kwargs) -> None:
+    def __init__(self, obj: Mapping[str, Any], *args: Any, **kwargs: Any) -> None:
         super().__init__(obj, *args, **kwargs)
         self.globalId = obj["rspace"]["globalId"]
 
@@ -37,7 +37,7 @@ class InventoryAttachmentFilesystem(FS):
         super().__init__()
         self.inv_client = inv.InventoryClient(server, api_key)
 
-    def getinfo(self, path, namespaces=None) -> Info:
+    def getinfo(self, path: str, namespaces: Collection[str] | None = None) -> Info:
         is_attachment = path.split("/")[-1][:2] == "IF"
         if not is_attachment:
             raise errors.ResourceNotFound(path)
@@ -85,7 +85,7 @@ class InventoryAttachmentFilesystem(FS):
         raise NotImplementedError()
 
     def openbin(
-        self, path: str, mode: str = "r", buffering: int = -1, **options
+        self, path: str, mode: str = "r", buffering: int = -1, **options: Any
     ) -> BinaryIO:
         """
         This method is added for conformance with the FS interface, but in
@@ -112,7 +112,7 @@ class InventoryAttachmentFilesystem(FS):
         if _mode.writing:
             file = BytesIO()
 
-            def upload_callback():
+            def upload_callback() -> None:
                 file.seek(0)
                 self.upload(path, file)
 

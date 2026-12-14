@@ -74,7 +74,9 @@ def iter_tree(
     if show_ids not in SHOW_IDS:
         raise ValueError(f"show_ids must be one of {SHOW_IDS}")
 
-    def walk(dir_path: str, depth: int, prefix_flags: list[bool]):
+    def walk(
+        dir_path: str, depth: int, prefix_flags: list[bool]
+    ) -> Iterator[tuple[int, dict, str, bool, list[bool]]]:
         entries = sorted(
             fs.ls(dir_path, detail=True),
             key=lambda e: (e["type"] != "directory", _display_name(e).lower()),

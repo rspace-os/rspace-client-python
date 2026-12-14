@@ -8,6 +8,8 @@ Created on Fri Jan 14 21:43:11 2022
 import datetime as dt
 import pprint as p
 import re
+from collections.abc import Callable
+from typing import Any
 
 import rspace_client.validators as v
 
@@ -17,10 +19,14 @@ class AbsFieldBuilder:
     Base class of dynamically generated SampleTemplate classes
     """
 
-    def __init__(self):
-        self._data = {}
+    # set on each generated class by FieldBuilderGenerator.generate_class
+    _fields: list[str]
+    _san2field: dict[str, dict[str, Any]]
 
-    def to_field_post(self):
+    def __init__(self) -> None:
+        self._data: dict[str, Any] = {}
+
+    def to_field_post(self) -> list[dict[str, Any]]:
         """
          Generates a list of Fields to include in a create_sample POST.
 
@@ -54,7 +60,7 @@ class AbsFieldBuilder:
         return toPost
 
 
-def _options(f_def):
+def _options(f_def: dict[str, Any]) -> list[Any]:
     """A radio or choice field's options: top-level in API 1.73, under "definition" from 1.74."""
     if "options" in f_def:
         return f_def["options"]
@@ -67,7 +73,7 @@ class FieldBuilderGenerator:
     setting field information into Samples.
     """
 
-    def generate_class(self, sample_template):
+    def generate_class(self, sample_template: dict[str, Any]) -> type[Any]:
         """
         Generates a Python class where attributes and validation is generated
         from the supplied SampleTemplate dict. The SampleTemplate should be the response from a
@@ -90,9 +96,9 @@ class FieldBuilderGenerator:
         """
 
         st_name = sample_template["name"]
-        class_atts = {}
-        _san2field = {}
-        _fields = []
+        class_atts: dict[str, Any] = {}
+        _san2field: dict[str, dict[str, Any]] = {}
+        _fields: list[str] = []
 
         defs = sample_template["fields"]
         for f_def in defs:
@@ -104,17 +110,18 @@ class FieldBuilderGenerator:
             class_atts[sanitized_name] = property(*handlers)
             _san2field[sanitized_name] = f_def
             _fields.append(sanitized_name)
-        self.clazz = type(st_name, (AbsFieldBuilder,), class_atts)
+        self.clazz: type[Any] = type(st_name, (AbsFieldBuilder,), class_atts)
         self.clazz._fields = _fields
         self.clazz._san2field = _san2field
         return self.clazz
 
-    def _sanitize_name(name):
+    @staticmethod
+    def _sanitize_name(name: str) -> str:
 
         s1 = re.sub(r"[^\w]+", "_", name).lower()
         return re.sub(r"(^\d+)", r"n\1", s1)
 
-    def _get_validator_for_type(self, f_def):
+    def _get_validator_for_type(self, f_def: dict[str, Any]) -> v.AbsValidator:
         t = f_def["type"].lower()
         if t == "string" or t == "text" or t == "attachment":
             return v.String()
@@ -131,8 +138,8 @@ class FieldBuilderGenerator:
         else:
             return v.AbsValidator()  ## allows anything
 
-    def _get_doc_for_type(self, f_def, sanitized_name):
-        def basic_doc(n, t):
+    def _get_doc_for_type(self, f_def: dict[str, Any], sanitized_name: str) -> str:
+        def basic_doc(n: str, t: str) -> str:
             if f_def["name"] == sanitized_name:
                 return f"Property {sanitized_name} of type {t}"
             else:
@@ -146,21 +153,28 @@ class FieldBuilderGenerator:
         else:
             return doc
 
-    def _build_handlers(self, f_def, sanitized_name):
+    def _build_handlers(
+        self, f_def: dict[str, Any], sanitized_name: str
+    ) -> tuple[
+        Callable[[AbsFieldBuilder], Any],
+        Callable[[AbsFieldBuilder, Any], None],
+        Callable[[AbsFieldBuilder], None],
+        str,
+    ]:
 
         validator = self._get_validator_for_type(f_def)
 
-        def setter(self, value):
+        def setter(self: AbsFieldBuilder, value: Any) -> None:
             validator.validate(value)
             self._data[sanitized_name] = value
 
-        def getter(self):
+        def getter(self: AbsFieldBuilder) -> Any:
             try:
                 return self._data[sanitized_name]
             except KeyError:
                 raise AttributeError(sanitized_name) from None
 
-        def deleter(self):
+        def deleter(self: AbsFieldBuilder) -> None:
             try:
                 del self._data[sanitized_name]
             except KeyError:

@@ -6,6 +6,7 @@ Created on Thu Jun  3 09:50:47 2021
 """
 
 import re
+from typing import IO
 
 from bs4 import BeautifulSoup
 
@@ -16,11 +17,11 @@ class FieldContent:
     out features of interest such as tables, links etc
     """
 
-    def __init__(self, html_content):
+    def __init__(self, html_content: str | bytes | IO[str] | IO[bytes]) -> None:
         self.html = html_content
         self.soup = BeautifulSoup(self.html, "html.parser")
 
-    def get_text(self):
+    def get_text(self) -> str:
         """
         Gets the text of the field, stripped of all HTML tags
         Returns
@@ -32,8 +33,11 @@ class FieldContent:
         return self.soup.get_text()
 
     def get_datatables(
-        self, search_term=None, ignore_empty_rows=True, ignore_empty_columns=True
-    ):
+        self,
+        search_term: str | None = None,
+        ignore_empty_rows: bool = True,
+        ignore_empty_columns: bool = True,
+    ) -> list[list[list[str]]]:
         """
         Parses  HTML content to identify and return CalculationTables as 2d arrays
         Parameters

@@ -55,7 +55,7 @@ def create_inventory_client(
     return inv.InventoryClient(*_server_and_key(server, api_key), **kwargs)
 
 
-def _parse_args():
+def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "server",
@@ -69,7 +69,7 @@ def _parse_args():
     return args
 
 
-def createELNClient():
+def createELNClient() -> eln.ELNClient:
     """
     Deprecated: use create_eln_client(), which takes the server and API key as
     arguments or from the environment instead of parsing sys.argv. Will be
@@ -89,7 +89,7 @@ def createELNClient():
     return client
 
 
-def createInventoryClient():
+def createInventoryClient() -> inv.InventoryClient:
     """
     Deprecated: use create_inventory_client(), which takes the server and API
     key as arguments or from the environment instead of parsing sys.argv. Will
