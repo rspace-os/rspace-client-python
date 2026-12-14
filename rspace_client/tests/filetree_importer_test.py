@@ -76,3 +76,11 @@ class TreeImporterTest(unittest.TestCase):
             sorted([".h1", ".h2", "visible.txt", os.path.join(".hd1", "x.txt")]),
             sorted(self.client.uploads),
         )
+
+    def test_subfolder_named_like_an_earlier_document_is_created(self):
+        # data/foo.txt becomes document "foo"; the folder data/sub/foo must still be made.
+        make_tree(self.root, ["foo.txt", "sub/foo/y.txt"])
+        result = TreeImporter(self.client).import_tree(self.root)
+        self.assertEqual("OK", result["status"])
+        self.assertEqual(["data", "foo", "sub"], sorted(self.client.folders))
+        self.assertEqual(["foo", "y"], sorted(self.client.documents))

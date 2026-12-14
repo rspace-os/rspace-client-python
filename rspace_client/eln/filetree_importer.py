@@ -58,11 +58,9 @@ class TreeImporter:
         assert_is_readable_dir(data_dir)
         path2Id: dict[str, str] = {}
 
-        def _is_subfolder_tree_required(sf, doc_creation):
-            return (sf not in path2Id) and (
-                (doc_creation == DCS.DOC_PER_FILE)
-                or (doc_creation == DCS.DOC_PER_SUBFOLDER)
-            )
+        def _is_subfolder_tree_required(doc_creation):
+            # os.walk visits each folder once, so no folder is created twice.
+            return doc_creation in (DCS.DOC_PER_FILE, DCS.DOC_PER_SUBFOLDER)
 
         # maintain mapping of local directory paths to RSpace folder Ids
         result: dict[str, Any] = {}
@@ -81,7 +79,7 @@ class TreeImporter:
                 _filter_dot_files(subdirList)
                 _filter_dot_files(fileList)
             for sf in subdirList:
-                if _is_subfolder_tree_required(sf, doc_creation):
+                if _is_subfolder_tree_required(doc_creation):
                     rs_folder = self.cli.create_folder(
                         _sanitize(os.path.basename(sf)), path2Id[dirName]
                     )

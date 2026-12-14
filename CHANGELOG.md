@@ -67,6 +67,9 @@ All notable changes to this project will be documented in this file
 - Fixed `import_tree` importing some hidden files and folders when
   `ignore_hidden_folders=True` (the default): when two hidden entries were next to each
   other in the directory listing, the second was imported.
+- Fixed `import_tree` failing with `KeyError` when a folder had the same name as a file
+  imported before it (`data/foo.txt` and `data/sub/foo/`): the folder was not created, and
+  the import stopped partway.
 
 - Moved `pyproject.toml` to the standard PEP 621 `[project]` table, built
   with Poetry 2.3 or later. Python 3.14 is now tested and listed as supported.
