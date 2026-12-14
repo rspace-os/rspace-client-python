@@ -2753,13 +2753,16 @@ class InventoryClient(ClientBase):
         Parameters
         ----------
         document_id : Union[str, int, dict]
-            The document id, globalId or a dict of the document
+            The document id, globalId or a dict of the document, as returned by
+            ELNClient.get_document or create_document
 
         Returns
         -------
         A List of List Of Materials
 
         """
+        if isinstance(document_id, dict):
+            document_id = document_id["id"]
         doc_id = self._get_numeric_record_id(document_id)
         return self.retrieve_api_results(f"/listOfMaterials/forDocument/{doc_id}")
 

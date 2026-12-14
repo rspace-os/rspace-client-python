@@ -70,6 +70,9 @@ All notable changes to this project will be documented in this file
 - Fixed `import_tree` failing with `KeyError` when a folder had the same name as a file
   imported before it (`data/foo.txt` and `data/sub/foo/`): the folder was not created, and
   the import stopped partway.
+- Fixed `InventoryClient.get_list_of_materials_for_document` raising `ValueError` when
+  given the document as a dict (from `ELNClient.get_document` or `create_document`), as its
+  docstring allows.
 
 - Moved `pyproject.toml` to the standard PEP 621 `[project]` table, built
   with Poetry 2.3 or later. Python 3.14 is now tested and listed as supported.
