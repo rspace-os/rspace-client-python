@@ -138,6 +138,11 @@ class ExceptionHierarchyTest(unittest.TestCase):
         self.assertIs(rspace_client.ApiError, ApiError)
         self.assertIs(rspace_client.RSpaceError, RSpaceError)
 
+    def test_rspace_error_importable_from_client_base(self):
+        from rspace_client.client_base import RSpaceError as FromClientBase
+
+        self.assertIs(FromClientBase, RSpaceError)
+
     def test_api_error_carries_response_object(self):
         response = make_response(503, text_body="unavailable")
         error = ApiError("failed", response_status_code=503, response=response)

@@ -13,6 +13,7 @@ from rspace_client.exceptions import (
     AuthenticationError,
     NoSuchLinkRel,
     RSpaceConnectionError,
+    RSpaceError,  # noqa: F401  re-exported: importable from here since 2.7.4
 )
 
 logger = logging.getLogger("rspace_client")
