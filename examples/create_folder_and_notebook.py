@@ -35,7 +35,7 @@ print(
     )
 )
 print("Deleting folder")
-response = client.delete_folder(response["globalId"])
+client.delete_folder(folder_id)
 print(f"deleted folder {folder_id}")
 
 print("Listing all contents of home folder")
