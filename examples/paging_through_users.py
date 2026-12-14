@@ -37,7 +37,7 @@ def delete_users():
                 continue
             print(f"Deleting user {userId}")
             try:
-                resp = client.deleteTempUser(userId)
+                resp = client.delete_temp_user(userId)
                 if resp.status_code == 204:
                     deletelog.write(f"Deleted {userId}\n")
                     deletelog.flush()

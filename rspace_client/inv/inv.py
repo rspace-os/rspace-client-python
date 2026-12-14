@@ -1611,7 +1611,7 @@ class InventoryClient(ClientBase):
         None.
         """
         id_to_delete = Id(sample_id)
-        self.doDelete("samples", id_to_delete.as_id())
+        self.delete_resource("samples", id_to_delete.as_id())
 
     def create_instrument(
         self,
@@ -1697,7 +1697,7 @@ class InventoryClient(ClientBase):
         None.
         """
         id_to_delete = Id(instrument_id)
-        self.doDelete("instruments", id_to_delete.as_id())
+        self.delete_resource("instruments", id_to_delete.as_id())
 
     def restore_instrument(self, instrument_id: int | str) -> dict:
         """
@@ -1881,7 +1881,7 @@ class InventoryClient(ClientBase):
         -------
         None
         """
-        self.doDelete("files", attachment_id)
+        self.delete_resource("files", attachment_id)
 
     def download_attachment_by_id(
         self,
@@ -2962,7 +2962,7 @@ class InventoryClient(ClientBase):
 
         """
         id_to_delete = Id(sample_template_id)
-        self.doDelete("sampleTemplates", id_to_delete.as_id())
+        self.delete_resource("sampleTemplates", id_to_delete.as_id())
 
     def set_sample_template_icon(
         self, sample_template_id: int | str, file: IO[bytes]
@@ -3120,7 +3120,7 @@ class InventoryClient(ClientBase):
 
         """
         id_to_delete = Id(instrument_template_id)
-        self.doDelete("instrumentTemplates", id_to_delete.as_id())
+        self.delete_resource("instrumentTemplates", id_to_delete.as_id())
 
     def set_instrument_template_icon(
         self, instrument_template_id: int | str, file: IO[bytes]

@@ -47,8 +47,8 @@ print(
         new_document["id"], groups[0]["name"], newFolderId
     )
 )
-shared = client.shareDocuments(
-    [new_document["id"]], groups[0]["id"], sharedFolderId=newFolderId
+shared = client.share_documents(
+    [new_document["id"]], groups[0]["id"], shared_folder_id=newFolderId
 )
 
 print("The shared resource ID is {}".format(shared["shareInfos"][0]["id"]))
@@ -69,7 +69,7 @@ while client.link_exists(sharedlist, "next"):
 
 
 # print ("Unsharing....")
-# client.unshareItem(shared['shareInfos'][0]['id'])
+# client.unshare_item(shared['shareInfos'][0]['id'])
 # print("Unshared doc id {} from group {}".format(new_document['id'], groups[0]['name']))
 
 print("Finished")

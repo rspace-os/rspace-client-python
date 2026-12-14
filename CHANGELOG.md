@@ -22,6 +22,12 @@ All notable changes to this project will be documented in this file
   `__init__.py`, so tools that read the package statically (documentation generators,
   griffe) can find them. Several `ELNClient` docstrings named parameters the methods do
   not have; they now match the signatures.
+- snake_case names for the last camelCase methods: `ELNClient.share_documents`
+  (parameters `items_to_share`, `group_id`, `shared_folder_id`), `unshare_item`,
+  `delete_temp_user`, and `ClientBase.delete_resource`; `list_folder_tree` takes
+  `types_to_include`. The old names (`shareDocuments`, `unshareItem`, `deleteTempUser`,
+  `doDelete`, `typesToInclude=`) still work and emit a `DeprecationWarning`; they will be
+  removed in 3.0.
 
 - New `rspace_client.fs`: RSpace as an [fsspec](https://filesystem-spec.readthedocs.io)
   filesystem. `RSpaceFilesystem` mounts `gallery/`, `inventory/` and `workspace/` (Gallery

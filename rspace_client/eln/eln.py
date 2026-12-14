@@ -7,7 +7,7 @@ from typing import IO, Any
 import requests
 
 import rspace_client.eln.filetree_importer as importer
-from rspace_client.client_base import ClientBase, Pagination
+from rspace_client.client_base import ClientBase, Pagination, _warn_renamed
 from rspace_client.eln.dcs import DocumentCreationStrategy
 
 
@@ -98,7 +98,7 @@ class ELNClient(ClientBase):
         Marks document as deleted.
         :param doc_id: numeric document ID or global ID
         """
-        return self.doDelete("/documents", doc_id)
+        return self.delete_resource("/documents", doc_id)
 
     def get_document_csv(self, doc_id: int | str) -> str:
         """
@@ -281,6 +281,36 @@ class ELNClient(ClientBase):
         )
 
     # Sharing methods
+    def share_documents(
+        self,
+        items_to_share: Sequence[int | str],
+        group_id: int | str,
+        shared_folder_id: int | str | None = None,
+        permission: str = "READ",
+    ) -> dict[str, Any]:
+        """
+        Shares 1 or more notebooks or documents with 1 group. You can optionally
+        specify the id of a folder to share into. If not set, shares into the
+        top level of the group's shared folder.
+        :param items_to_share: A list of document/notebook IDs to share
+        :param group_id: The ID of a group to share with
+        :param shared_folder_id: The ID of a subfolder of the group's shared folder.
+        :param permission: The permission to use, default is "READ", or "EDIT"
+        """
+        if len(items_to_share) == 0:
+            raise ValueError("Must be at least 1 item to share")
+
+        group_share: dict[str, Any] = {"id": group_id, "permission": permission}
+        if shared_folder_id is not None:
+            group_share["sharedFolderId"] = shared_folder_id
+        share_post: dict[str, Any] = {
+            "itemsToShare": items_to_share,
+            "groups": [group_share],
+        }
+        return self.retrieve_api_results(
+            "/share", request_type="POST", params=share_post
+        )
+
     def shareDocuments(
         self,
         itemsToShare: Sequence[int | str],
@@ -288,32 +318,22 @@ class ELNClient(ClientBase):
         sharedFolderId: int | str | None = None,
         permission: str = "READ",
     ) -> dict[str, Any]:
-        """
-        Shares 1 or more notebooks or documents with 1 group. You can optionally
-         specify the id of a folder to share into. If not set will share into the
-          top level of the group shared folder.
-         with read permission into
-        :param itemsToShare: A list of document/notebook IDs to share
-        :param groupId: The ID of a group to share with
-        :param sharedFolderId: The ID of a subfolder of the group's shared folder.
-        :param permission: The permission to use, default is "READ", or "EDIT"
+        """Deprecated: use share_documents(). Will be removed in 3.0."""
+        _warn_renamed("shareDocuments()", "share_documents()")
+        return self.share_documents(itemsToShare, groupId, sharedFolderId, permission)
 
+    def unshare_item(self, sharing_id: int | str) -> requests.Response:
         """
-        if len(itemsToShare) == 0:
-            raise ValueError("Must be at least 1 item to share")
-
-        sharePost: dict[str, Any] = dict()
-        sharePost["itemsToShare"] = itemsToShare
-        groupShare: dict[str, Any] = {"id": groupId, "permission": permission}
-        if sharedFolderId is not None:
-            groupShare["sharedFolderId"] = sharedFolderId
-        sharePost["groups"] = [groupShare]
-        return self.retrieve_api_results(
-            "/share", request_type="POST", params=sharePost
-        )
+        Stops one share.
+        :param sharing_id: the ID of the share, from get_shared_items or the
+         shareInfos returned by share_documents
+        """
+        return self.delete_resource("share", sharing_id)
 
     def unshareItem(self, sharingId: int | str) -> requests.Response:
-        return self.doDelete("share", sharingId)
+        """Deprecated: use unshare_item(). Will be removed in 3.0."""
+        _warn_renamed("unshareItem()", "unshare_item()")
+        return self.unshare_item(sharingId)
 
     def get_shared_items(
         self,
@@ -798,7 +818,7 @@ class ELNClient(ClientBase):
         Deletes form by its ID, if it is in 'NEW' state or has not been deleted.
         :param form_id: numeric Form ID or global ID
         """
-        return self.doDelete("forms", form_id)
+        return self.delete_resource("forms", form_id)
 
     def publish_form(self, form_id: int | str) -> dict[str, Any]:
         """
@@ -887,7 +907,7 @@ class ELNClient(ClientBase):
         Deletes a folder or notebook by its ID.
         :param folder_id: numeric Folder/Notebook ID or global ID
         """
-        return self.doDelete("folders", folder_id)
+        return self.delete_resource("folders", folder_id)
 
     def get_folder(self, folder_id: int | str) -> dict[str, Any]:
         """
@@ -901,31 +921,39 @@ class ELNClient(ClientBase):
     def list_folder_tree(
         self,
         folder_id: int | str | None = None,
-        typesToInclude: list[str] | None = None,
+        types_to_include: list[str] | None = None,
         page_size: int | None = None,
+        *,
+        typesToInclude: list[str] | None = None,
     ) -> dict[str, Any]:
         """
         Lists contents of a folder by its ID.
         :param folder_id: Optional folderId. If none, will return listing of Home Folder
-        :param typesToInclude: An optional list of any of 'folder', 'notebook' or 'document'. Results
+        :param types_to_include: An optional list of any of 'folder', 'notebook' or 'document'. Results
          will be restricted to these types
         :param page_size: optional number of records per page (the server default applies otherwise);
          follow the response's 'next' link for further pages
+        :param typesToInclude: Deprecated spelling of types_to_include; removed in 3.0
         :return: a paginated folder listing
         """
-        typesToInclude = typesToInclude or []
+        if typesToInclude is not None:
+            if types_to_include is not None:
+                raise TypeError("pass types_to_include or typesToInclude, not both")
+            _warn_renamed("list_folder_tree(typesToInclude=...)", "types_to_include=")
+            types_to_include = typesToInclude
+        types_to_include = types_to_include or []
         url = f"/folders/tree/{folder_id}" if folder_id is not None else "/folders/tree"
         params: dict[str, Any] = {}
-        if len(typesToInclude) > 0:
+        if len(types_to_include) > 0:
             if (
-                "document" not in typesToInclude
-                and "notebook" not in typesToInclude
-                and "folder" not in typesToInclude
+                "document" not in types_to_include
+                and "notebook" not in types_to_include
+                and "folder" not in types_to_include
             ):
                 raise ValueError(
-                    'typesToInclude must be contain "document", "notebook" and/or "folder"'
+                    'types_to_include must contain "document", "notebook" and/or "folder"'
                 )
-            params["typesToInclude"] = ",".join(typesToInclude)
+            params["typesToInclude"] = ",".join(types_to_include)
         if page_size is not None:
             params["pageSize"] = int(page_size)
         return self.retrieve_api_results(url, params)
@@ -997,8 +1025,17 @@ class ELNClient(ClientBase):
 
         return self.retrieve_api_results("/sysadmin/users", params)
 
+    def delete_temp_user(self, user_id: int | str) -> requests.Response:
+        """
+        Deletes a temporary user account. Sysadmin only.
+        :param user_id: numeric ID of the user
+        """
+        return self.delete_resource("sysadmin/users", user_id)
+
     def deleteTempUser(self, user_id: int | str) -> requests.Response:
-        return self.doDelete("sysadmin/users", user_id)
+        """Deprecated: use delete_temp_user(). Will be removed in 3.0."""
+        _warn_renamed("deleteTempUser()", "delete_temp_user()")
+        return self.delete_temp_user(user_id)
 
     def import_tree(
         self,

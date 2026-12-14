@@ -1,6 +1,7 @@
 import inspect
 import logging
 import re
+import warnings
 from collections.abc import Iterator, Mapping
 from types import TracebackType
 from typing import IO, Any, TypeVar
@@ -73,6 +74,15 @@ class _RSpaceRetry(Retry):
         if method and method.upper() == "POST":
             return status_code in self.POST_RETRYABLE_STATUSES
         return super().is_retry(method, status_code, has_retry_after)
+
+
+def _warn_renamed(old: str, new: str) -> None:
+    """Warn that `old` is a deprecated name for `new`, pointing at the caller's line."""
+    warnings.warn(
+        f"{old} is deprecated; use {new}. It will be removed in rspace-client 3.0",
+        DeprecationWarning,
+        stacklevel=3,
+    )
 
 
 class Pagination:
@@ -306,9 +316,11 @@ class ClientBase:
         else:
             return response
 
-    def doDelete(self, path: str, resource_id: int | str) -> Any:
+    def delete_resource(self, path: str, resource_id: int | str) -> Any:
         """
-        Performs a delete operation for a given resource
+        Deletes one resource: sends DELETE to /<path>/<numeric id>.
+        :param path: the collection, for example "documents" or "/forms"
+        :param resource_id: numeric ID or global ID
         """
         numeric_id = self._get_numeric_record_id(resource_id)
         return self.retrieve_api_results(
@@ -318,6 +330,11 @@ class ClientBase:
             content_type=None,
             request_type="DELETE",
         )
+
+    def doDelete(self, path: str, resource_id: int | str) -> Any:
+        """Deprecated: use delete_resource(). Will be removed in 3.0."""
+        _warn_renamed("doDelete()", "delete_resource()")
+        return self.delete_resource(path, resource_id)
 
     def retrieve_api_results(
         self,
