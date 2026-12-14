@@ -49,10 +49,11 @@ class TreeImporter:
         def _sanitize(path):
             return re.sub(r"/", "-", path)
 
-        def _filter_dot_files(subdirList):
-            for sf in subdirList:
-                if os.path.basename(sf)[0] == ".":
-                    subdirList.remove(sf)
+        def _filter_dot_files(names):
+            # Replace the contents in place: os.walk only skips pruned subfolders
+            # if the list it handed out is modified. Removing while iterating
+            # skipped the entry after each removed one.
+            names[:] = [n for n in names if not n.startswith(".")]
 
         assert_is_readable_dir(data_dir)
         path2Id: dict[str, str] = {}

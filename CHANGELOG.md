@@ -64,6 +64,9 @@ All notable changes to this project will be documented in this file
   Both broke Galaxy's shipped RSpace file source. A missing Gallery now raises `CreateFailed`,
   the Gallery root is matched by its `GF` id as well as its name, and `removedir` refuses a
   malformed listing instead of treating it as empty.
+- Fixed `import_tree` importing some hidden files and folders when
+  `ignore_hidden_folders=True` (the default): when two hidden entries were next to each
+  other in the directory listing, the second was imported.
 
 - Moved `pyproject.toml` to the standard PEP 621 `[project]` table, built
   with Poetry 2.3 or later. Python 3.14 is now tested and listed as supported.
