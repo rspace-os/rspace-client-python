@@ -63,3 +63,7 @@ class ValidatorTest(unittest.TestCase):
         validator.validate("https://www.google.com")
 
         self.assertRaises(TypeError, validator.validate, "aa://www.goog[le.com:XXXX")
+
+    def test_unparseable_uri_error_names_the_value(self):
+        with self.assertRaisesRegex(TypeError, r"'http://\[::1' could not be parsed"):
+            v.URL().validate("http://[::1")
