@@ -191,6 +191,8 @@ All notable changes to this project will be documented in this file
   tag that is not on `main` and runs the lint checks and unit tests first.
   `release.sh` bumps the version with `poetry version`, no longer publishes,
   and only runs on `main` when it is level with `origin/main`.
+  The release workflow's actions are pinned to commit SHAs, which Dependabot
+  keeps up to date.
 
 - Added Dependabot for pip and GitHub Actions updates. The pre-commit hooks
   run the ruff and mypy pinned in `pyproject.toml`, so they always match CI.
