@@ -17,6 +17,9 @@ class AbsFieldBuilder:
     Base class of dynamically generated SampleTemplate classes
     """
 
+    def __init__(self):
+        self._data = {}
+
     def to_field_post(self):
         """
          Generates a list of Fields to include in a create_sample POST.
@@ -79,7 +82,6 @@ class FieldBuilderGenerator:
         class_atts = {}
         _san2field = {}
         _fields = []
-        class_atts["_data"] = {}
 
         defs = sample_template["fields"]
         for f_def in defs:
@@ -105,7 +107,7 @@ class FieldBuilderGenerator:
         t = f_def["type"].lower()
         if t == "string" or t == "text" or t == "attachment":
             return v.String()
-        elif t == "aumber":
+        elif t == "number":
             return v.Number()
         ## the api varies between 1.73 and 1.74
         elif t == "radio":
@@ -156,7 +158,7 @@ class FieldBuilderGenerator:
             return self._data[sanitized_name]
 
         def deleter(self):
-            del self.data[sanitized_name]
+            del self._data[sanitized_name]
 
         return (getter, setter, deleter, self._get_doc_for_type(f_def, sanitized_name))
 
