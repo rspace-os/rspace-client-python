@@ -23,7 +23,13 @@ def shared_server() -> tuple[MockRSpaceServer, str]:
     global _server
     if _server is None:
         _server = run_in_thread()
-        atexit.register(lambda: (_server[0].shutdown(), _server[0].server_close()))
+        server = _server[0]
+
+        def stop() -> None:
+            server.shutdown()
+            server.server_close()
+
+        atexit.register(stop)
     return _server
 
 

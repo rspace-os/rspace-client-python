@@ -226,12 +226,15 @@ class InventoryFilesystem(RSpaceFSBase):
             return self._root_children()
         if target.kind == "section":
             return (
-                self._entry(item, True) for item in self._section_items(target.section)
+                self._entry(item, True)
+                for item in self._section_items(target.require_section())
             )
         if target.kind == "field":
-            attachment = self._field(target.parent_gid, target.gid).get("attachment")
+            attachment = self._field(
+                target.require_parent_gid(), target.require_gid()
+            ).get("attachment")
             return iter([self._file_entry(attachment)] if attachment else [])
-        return self._record_children(target, self._fetch(target.gid))
+        return self._record_children(target, self._fetch(target.require_gid()))
 
     def _root_children(self) -> Iterator[dict]:
         for bench in self.inv_client.get_workbenches():
@@ -240,7 +243,7 @@ class InventoryFilesystem(RSpaceFSBase):
             yield self._virtual_dir(section, {"section": section})
 
     def _record_children(self, target: Target, record: dict) -> Iterator[dict]:
-        prefix = target.gid[:2]
+        prefix = target.require_gid()[:2]
         if target.kind == "record":
             if prefix in CONTAINER_PREFIXES:
                 for location in record.get("locations", []):
@@ -263,14 +266,18 @@ class InventoryFilesystem(RSpaceFSBase):
 
     def _info_of(self, path: str, target: Target) -> dict:
         if target.kind == "field":
-            return self._field_entry(self._field(target.parent_gid, target.gid))
+            return self._field_entry(
+                self._field(target.require_parent_gid(), target.require_gid())
+            )
         if target.kind == "root":
             return make_entry("", True, raw={"name": "Inventory"})
         if target.kind == "section":
-            return self._virtual_dir(target.section, {"section": target.section})
+            return self._virtual_dir(
+                target.require_section(), {"section": target.require_section()}
+            )
         if target.kind == "attachment":
             return self._file_entry(self._placed_file(path, target), target.gid)
-        record = self._fetch(target.gid, include_content=False)
+        record = self._fetch(target.require_gid(), include_content=False)
         if target.kind == "shortcut":
             return self._shortcut_entry(record)
         return self._entry(record, True, target.gid)
@@ -281,7 +288,7 @@ class InventoryFilesystem(RSpaceFSBase):
         """The attachment, provided it hangs off the record or field it was reached through
         (for a shortcut, the sample). A replaced field attachment is kept by the server as
         deleted, and is not there either."""
-        attachment = self.inv_client.get_attachment_by_id(target.gid[2:])
+        attachment = self.inv_client.get_attachment_by_id(target.require_gid()[2:])
         if attachment.get("parentGlobalId") != target.parent_gid or attachment.get(
             "deleted"
         ):
@@ -297,7 +304,9 @@ class InventoryFilesystem(RSpaceFSBase):
         whether uploaded or linked. A folder looks like something you add to, so silently
         destroying its contents would be a nasty surprise: refuse, and say what to do. Called
         before anything reaches the server, so a refusal leaves nothing behind."""
-        existing = self._field(target.parent_gid, target.gid).get("attachment")
+        existing = self._field(target.require_parent_gid(), target.require_gid()).get(
+            "attachment"
+        )
         if existing:
             raise FileExistsError(
                 errno.EEXIST,
@@ -315,7 +324,7 @@ class InventoryFilesystem(RSpaceFSBase):
             raise IsADirectoryError(
                 errno.EISDIR, f"{path!r} is not an attachment", path
             )
-        self.inv_client.delete_attachment_by_id(target.gid[2:])
+        self.inv_client.delete_attachment_by_id(target.require_gid()[2:])
         self.invalidate_cache()
 
     def _download(self, file_id: str, file: BinaryIO, chunk_size: int) -> None:
@@ -344,15 +353,15 @@ class InventoryFilesystem(RSpaceFSBase):
             raise NotImplementedError(
                 f"{container!r}: files attach to a record or one of its attachment fields"
             )
-        if target.gid[:2] not in ATTACHABLE_PREFIXES:
+        if target.require_gid()[:2] not in ATTACHABLE_PREFIXES:
             # Checked before the Gallery upload: the server would refuse the link afterwards
             # and the uploaded file could never be deleted.
             raise NotImplementedError(
                 f"{container!r}: RSpace does not accept attachments on "
-                f"{'a bench' if target.gid[:2] == 'BE' else 'a sample template'}. "
+                f"{'a bench' if target.require_gid()[:2] == 'BE' else 'a sample template'}. "
                 f"Attach to a container, sample, subsample or instrument instead."
             )
-        result = self._attach(target.gid, file, name)
+        result = self._attach(target.require_gid(), file, name)
         self.invalidate_cache()
         return result
 
@@ -365,6 +374,8 @@ class InventoryFilesystem(RSpaceFSBase):
             )
         # No folder id: the Gallery files it into the section its media type belongs to, so
         # this cannot hit the section-mismatch rule that a chosen folder would.
+        if self.eln_client is None:  # __init__ refuses via_gallery without one
+            raise RuntimeError("via_gallery is on but there is no ELN client")
         uploaded = self.eln_client.upload_file(file, **self._upload_kwargs(name))
         # by global id, not through link(): a field global id does not resolve as a path on
         # its own, because a field is only addressable underneath its record.

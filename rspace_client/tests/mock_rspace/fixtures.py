@@ -39,6 +39,7 @@ import mimetypes
 import re
 import threading
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 _T0 = datetime(2026, 9, 1, 9, 0, 0, tzinfo=timezone.utc)
 FILE_ID_TOKEN = re.compile(r"<fileId=(\d+)>")
@@ -149,7 +150,7 @@ class MockData:
         system: bool = False,
         t: int = 0,
     ) -> dict:
-        f = {
+        f: dict[str, Any] = {
             "id": fid,
             "globalId": f"{prefix}{fid}",
             "name": name,
@@ -194,7 +195,7 @@ class MockData:
             fld.setdefault("attachment_file_ids", [])
             fld["globalId"] = f"FD{fld['id']}"
             fld["lastModified"] = iso(t)
-        d = {
+        d: dict[str, Any] = {
             "id": did,
             "globalId": f"SD{did}",
             "name": name,
@@ -558,9 +559,9 @@ class MockData:
 
     def is_gallery_folder(self, fid: int) -> bool:
         f = self.folders.get(fid)
-        return bool(f) and (
-            f["globalId"].startswith("GF") or fid == self.gallery_root_id()
-        )
+        if not f:
+            return False
+        return f["globalId"].startswith("GF") or fid == self.gallery_root_id()
 
     def top_level_containers(self) -> list[dict]:
         return [
@@ -618,7 +619,7 @@ class MockData:
                 f"folder {parent} is not a Gallery folder that can hold files"
             )
         gid = self.new_id() if gid is None else gid
-        g = {
+        g: dict[str, Any] = {
             "id": gid,
             "globalId": f"GL{gid}",
             "name": name,
@@ -650,16 +651,14 @@ class MockData:
                 if (
                     fld["type"] == "text"
                 ):  # like the server: tokens become attachment markup on save
-                    content = FILE_ID_TOKEN.sub(
-                        lambda m, fld=fld: (
-                            render_attachment(
-                                self.gallery_files[int(m.group(1))], fld["id"]
-                            )
-                            if int(m.group(1)) in self.gallery_files
-                            else ""
-                        ),
-                        content,
-                    )
+
+                    def render(m: re.Match[str], fld: dict[str, Any] = fld) -> str:
+                        file_id = int(m.group(1))
+                        if file_id not in self.gallery_files:
+                            return ""
+                        return render_attachment(self.gallery_files[file_id], fld["id"])
+
+                    content = FILE_ID_TOKEN.sub(render, content)
                 fld["content"] = content
                 fld["lastModified"] = iso(201)
         d["lastModified"] = iso(201)
@@ -701,7 +700,7 @@ class MockData:
             raise ValueError(f"{parent_gid} cannot hold attachments")
         parent = self.record_by_global_id(parent_gid)
         fid = self.new_id() if fid is None else fid
-        a = {
+        a: dict[str, Any] = {
             "id": fid,
             "globalId": f"IF{fid}",
             "name": name,

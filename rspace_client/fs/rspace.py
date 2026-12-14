@@ -42,7 +42,7 @@ import errno
 import io
 import os
 from collections.abc import Collection, Iterator
-from typing import Any
+from typing import Any, cast, overload
 from urllib.parse import parse_qs, urlsplit
 
 from fsspec.spec import AbstractFileSystem
@@ -186,14 +186,22 @@ class RSpaceFilesystem(AbstractFileSystem):
 
     # ------------------------------------------------------------ URLs
 
+    @overload
     @classmethod
-    def _strip_protocol(cls, path) -> str:
+    def _strip_protocol(cls, path: list[str]) -> list[str]: ...
+
+    @overload
+    @classmethod
+    def _strip_protocol(cls, path: str) -> str: ...
+
+    @classmethod
+    def _strip_protocol(cls, path: Any) -> str | list[str]:
         """``rspace://host/gallery/Images?writable=1`` -> ``gallery/Images``. The host and the
         query are connection parameters (see ``_get_kwargs_from_urls``), not part of the
         path, so they are cut off here, once, for every way fsspec hands a URL to a method
         (``url_to_fs``, ``get_mapper``, UPath, ``fs.ls(url)``)."""
         if isinstance(path, list):
-            return [cls._strip_protocol(p) for p in path]
+            return [cls._strip_protocol(p) for p in cast(list[str], path)]
         if isinstance(path, str) and path.startswith("rspace://"):
             path = urlsplit(path).path
         return super()._strip_protocol(path).strip("/")

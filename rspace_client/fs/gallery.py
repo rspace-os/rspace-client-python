@@ -34,7 +34,7 @@ from typing import Any, BinaryIO
 
 from rspace_client.client_base import ClientBase
 from rspace_client.eln import eln
-from rspace_client.exceptions import RSpaceError
+from rspace_client.exceptions import ApiError, RSpaceError
 
 from . import paths
 from .base import (
@@ -151,7 +151,7 @@ def check_policy(on_mismatch: str) -> str:
     return on_mismatch
 
 
-class GallerySectionMismatch(ClientBase.ApiError):
+class GallerySectionMismatch(ApiError):
     """
     Raised when a file could not be uploaded into the requested Gallery folder
     because that folder belongs to a media-type section that does not accept the
@@ -358,7 +358,7 @@ class GalleryFilesystem(RSpaceFSBase):
             return self.gallery_id
         if target.kind != "folder":
             raise NotADirectoryError(errno.ENOTDIR, f"{path!r} is a file", path)
-        return target.gid[2:]
+        return target.require_gid()[2:]
 
     def _record_entry(self, record: dict) -> dict:
         return self._entry(record, record["globalId"][:2] in FOLDER_PREFIXES)
@@ -366,7 +366,9 @@ class GalleryFilesystem(RSpaceFSBase):
     # ------------------------------------------------------------ listing and info
 
     def _children(self, target: Target, names_only: bool = False) -> Iterator[dict]:
-        folder_id = self.gallery_id if target.kind == "root" else target.gid[2:]
+        folder_id = (
+            self.gallery_id if target.kind == "root" else target.require_gid()[2:]
+        )
         return self._scan_records(folder_id, self.fetch_sizes and not names_only)
 
     def _scan_records(self, folder_id, want_sizes: bool) -> Iterator[dict]:
@@ -394,13 +396,15 @@ class GalleryFilesystem(RSpaceFSBase):
             return make_entry("", True, raw={"name": GALLERY_FOLDER_NAME})
         if target.kind == "folder":
             return self._entry(
-                self.eln_client.get_folder(target.gid[2:]), True, target.gid
+                self.eln_client.get_folder(target.require_gid()[2:]),
+                True,
+                target.require_gid(),
             )
         return self._entry(self._placed_file(path, target), False, target.gid)
 
     def _placed_file(self, path: str, target: Target) -> dict:
         """The file's record, provided it sits in the folder the path names."""
-        record = self.eln_client.get_file_info(target.gid[2:])
+        record = self.eln_client.get_file_info(target.require_gid()[2:])
         if str(record.get("parentFolderId")) != str(
             self._folder_id(self._parent(path))
         ):

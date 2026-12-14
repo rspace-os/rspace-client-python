@@ -97,14 +97,3 @@ python_version = "3.10"
 ignore_missing_imports = true
 exclude = ["rspace_client/notebook_sync"]
 
-# rspace_client.fs and its offline mock server reached main after the tooling
-# pass and have not been typed yet. They had 59 errors when this block was
-# added, mostly `str | None` passed where `str` is expected. Delete the block
-# to see them.
-[[tool.mypy.overrides]]
-module = [
-  "rspace_client.fs.*",
-  "rspace_client.tests.mock_rspace.*",
-  "rspace_client.tests.mock_server_case",
-]
-ignore_errors = true

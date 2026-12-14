@@ -264,6 +264,26 @@ class Target:
     field_gid: str | None = None
     section: str | None = None
 
+    # Which fields are set depends on ``kind``, and callers check ``kind`` before reading
+    # them. These return the field as ``str`` for those callers, and fail loudly if a branch
+    # ever builds a Target without it.
+    def require_gid(self) -> str:
+        return self._required("gid", self.gid)
+
+    def require_parent_gid(self) -> str:
+        return self._required("parent_gid", self.parent_gid)
+
+    def require_field_gid(self) -> str:
+        return self._required("field_gid", self.field_gid)
+
+    def require_section(self) -> str:
+        return self._required("section", self.section)
+
+    def _required(self, name: str, value: str | None) -> str:
+        if value is None:
+            raise RuntimeError(f"a {self.kind!r} target has no {name}")
+        return value
+
 
 def client_or_new(client, factory, server: str | None, api_key: str | None, what: str):
     """The client that was passed in, or a new one from ``server`` and ``api_key``."""
@@ -567,7 +587,7 @@ class RSpaceFSBase(AbstractFileSystem):
         )
 
     @staticmethod
-    def _find_field(fields: Iterable[Mapping], field_gid: str, owner: str) -> dict:
+    def _find_field(fields: Iterable[dict], field_gid: str, owner: str) -> dict:
         for field in fields:
             if field.get("globalId") == field_gid:
                 return field
@@ -692,7 +712,7 @@ class RSpaceFSBase(AbstractFileSystem):
         # any file the key can read, or a server error for one that does not exist.
         if paths.parse_segment(paths.last_segment(path))[0] is not None:
             self._placed_file(path, target)
-        return target.gid[2:]
+        return target.require_gid()[2:]
 
     def _placed_file(self, path: str, target: Target) -> dict:
         """The record of the file ``target`` as the directory ``path`` reaches it through holds
@@ -783,9 +803,11 @@ class RSpaceFSBase(AbstractFileSystem):
         'New'; a bare global ID is refused because it names nothing to create."""
         segment = paths.last_segment(path)
         gid, label = paths.parse_segment(segment)
-        if gid is not None and label is None:
+        if gid is None:
+            return RSpaceFSBase._parent(path), segment
+        if label is None:
             raise ValueError(f"{path!r}: mkdir takes a folder name, not a global ID")
-        return RSpaceFSBase._parent(path), label if gid is not None else segment
+        return RSpaceFSBase._parent(path), label
 
     def _create_folder(
         self,
