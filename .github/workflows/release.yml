@@ -44,10 +44,10 @@ jobs:
         run: poetry install --no-interaction
 
       - name: Ruff check
-        run: poetry run ruff check rspace_client examples
+        run: poetry run ruff check rspace_client examples tools
 
       - name: Ruff format check
-        run: poetry run ruff format --check rspace_client examples
+        run: poetry run ruff format --check rspace_client examples tools
 
       - name: mypy
         run: poetry run mypy rspace_client

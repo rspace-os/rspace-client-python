@@ -8,13 +8,13 @@ repos:
         entry: poetry run ruff check --fix --force-exclude
         language: system
         types: [python]
-        files: ^(rspace_client|examples)/
+        files: ^(rspace_client|examples|tools)/
       - id: ruff-format
         name: ruff format
         entry: poetry run ruff format --force-exclude
         language: system
         types: [python]
-        files: ^(rspace_client|examples)/
+        files: ^(rspace_client|examples|tools)/
       - id: mypy
         name: mypy
         entry: poetry run mypy rspace_client

@@ -183,7 +183,8 @@ All notable changes to this project will be documented in this file
   running job with no `percentComplete`, no longer crashes the export.
 
 - Added a CI lint job that runs `ruff check`, `ruff format --check` and
-  `mypy`. Unit tests in CI now report coverage and fail below 70%.
+  `mypy`. Unit tests in CI now report coverage and fail below 70%. ruff also
+  checks `tools/`, where the Galaxy files keep Galaxy's 120-character lines.
 
 - Pushing a `v*` tag now builds the package and publishes it to PyPI from a
   GitHub Actions workflow that uses Trusted Publishing. The workflow refuses a

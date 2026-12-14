@@ -1,0 +1,5 @@
+# These files are proposed for, or run against, the Galaxy repository, so they
+# follow Galaxy's line length (120) instead of ours. Everything else comes from
+# the root pyproject.toml.
+extend = "../../pyproject.toml"
+line-length = 120

@@ -22,6 +22,7 @@ Run against a real RSpace (RSPACE_URL / RSPACE_API_KEY, or .env):
 What to look for: entries carry the RSpace *name* while the URI uses the global ID, and
 files must have an integer ``size`` (Galaxy's RemoteFile model rejects null).
 """
+
 import argparse
 import os
 import sys
@@ -49,12 +50,14 @@ def main() -> int:
 
     if args.mock:
         from rspace_client.tests.mock_rspace.server import run_in_thread
+
         _, args.url = run_in_thread()
         args.api_key = "mock-key"
         print(f"(embedded mock RSpace at {args.url})")
     if not args.url or not args.api_key:
         try:
             from dotenv import load_dotenv
+
             load_dotenv(os.path.join(REPO_ROOT, ".env"))
             args.url = args.url or os.getenv("RSPACE_URL")
             args.api_key = args.api_key or os.getenv("RSPACE_API_KEY")
@@ -63,12 +66,21 @@ def main() -> int:
     if not args.url or not args.api_key:
         sys.exit("set RSPACE_URL and RSPACE_API_KEY (or pass --mock)")
 
-    conf = [{"type": "rspace", "id": "rspace_check", "label": "RSpace",
-             "endpoint": args.url, "api_key": args.api_key, "writable": True}]
+    conf = [
+        {
+            "type": "rspace",
+            "id": "rspace_check",
+            "label": "RSpace",
+            "endpoint": args.url,
+            "api_key": args.api_key,
+            "writable": True,
+        }
+    ]
     sources = ConfiguredFileSources(FileSourcePluginsConfig(), ConfiguredFileSourcesConf(conf_dict=conf))
     source = sources.get_file_source_path("gxfiles://rspace_check").file_source
 
     import rspace_client
+
     print(f"plugin  : {type(source).__name__} (writable={source.get_writable()})")
     print(f"client  : {os.path.dirname(rspace_client.__file__)}")
 
@@ -84,7 +96,9 @@ def main() -> int:
         print(f"   {'class':<10} {'name (what Galaxy shows)':<38} {'size':>9}  uri")
         for entry in entries:
             d = entry.model_dump()
-            print(f"   {d.get('class_', '?'):<10} {str(d.get('name')):<38} {str(d.get('size', '-')):>9}  {d.get('uri')}")
+            print(
+                f"   {d.get('class_', '?'):<10} {str(d.get('name')):<38} {str(d.get('size', '-')):>9}  {d.get('uri')}"
+            )
     return 1 if failures else 0
 
 
