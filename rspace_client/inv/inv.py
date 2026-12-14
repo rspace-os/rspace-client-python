@@ -5,10 +5,10 @@ import json
 import math
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, BinaryIO, Optional, TypedDict, Union
+from typing import IO, Any, BinaryIO, Optional, TypedDict, Union, cast
 
 import requests
 
@@ -41,7 +41,7 @@ class Barcode:
     newBarcodeRequest: bool = True
     id: str | None = ""
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         return {
             "data": self.data,
             "format": self.format.value,
@@ -97,7 +97,7 @@ class Sample:
             bcumbs.add(b_crumb)
         return list(bcumbs)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Sample: id = {self.data['id']}, name = {self.data['name']}, creationDate = {self.data['created']}"
 
 
@@ -136,9 +136,9 @@ class AutoFit(GridPlacement):
         row_index: int,
         total_columns: int,
         total_rows: int,
-        items_to_move,
-        filling_strategy,
-    ):
+        items_to_move: "Sequence[str | dict[str, Any] | Container]",
+        filling_strategy: FillingStrategy,
+    ) -> None:
         if len(items_to_move) == 0:
             raise ValueError("Provide at least one item to move")
         for arg in (row_index, column_index, total_columns, total_rows):
@@ -155,7 +155,7 @@ class AutoFit(GridPlacement):
         self.total_columns = total_columns
         self.total_rows = total_rows
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"""<{self.__class__.__name__}: Items {len(self.items_to_move)}, column_index={self.column_index}
                 row_index = {self.row_index}, total_columns={self.total_columns}, total_rows={self.total_rows},
                 filling_strategy = {self.filling_strategy!r}
@@ -173,10 +173,10 @@ class GridLocation:
         self.x = x
         self.y = y
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.__class__.__name__}({self.x}, {self.y})"
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, self.__class__):
             return False
         return self.x == other.x and self.y == other.y
@@ -194,8 +194,8 @@ class ByRow(AutoFit):
         row_index: int,
         total_columns: int,
         total_rows: int,
-        *items_to_move,
-    ):
+        *items_to_move: "str | dict[str, Any] | Container",
+    ) -> None:
         """
 
         Parameters
@@ -238,8 +238,8 @@ class ByColumn(AutoFit):
         row_index: int,
         total_columns: int,
         total_rows: int,
-        *items_to_move,
-    ):
+        *items_to_move: "str | dict[str, Any] | Container",
+    ) -> None:
         """
         Parameters
         ----------
@@ -269,7 +269,11 @@ class ByLocation(GridPlacement):
     Place one or more items by exact location
     """
 
-    def __init__(self, locations: list[GridLocation], *items_to_move):
+    def __init__(
+        self,
+        locations: list[GridLocation],
+        *items_to_move: "str | dict[str, Any] | Container",
+    ) -> None:
         if len(locations) != len(items_to_move):
             raise ValueError(
                 f"locations list (length {len(locations)}) is not the same length as items list ({len(items_to_move)})"
@@ -283,34 +287,34 @@ class BulkOperationResult:
     Encapsulates the return value from any bulk operation
     """
 
-    def __init__(self, json):
+    def __init__(self, json: dict[str, Any]) -> None:
         self.data = json
 
-    def is_ok(self):
+    def is_ok(self) -> bool:
         return self.data["status"] == "COMPLETED"
 
-    def results(self):
+    def results(self) -> list[dict[str, Any]]:
         return self.data["results"]
 
-    def success_results(self):
+    def success_results(self) -> list[dict[str, Any]]:
         """
         Returns results as list of dicts{record: error:} where result was successful
         """
         return list(filter(lambda x: x["record"] is not None, self.results()))
 
-    def error_results(self):
+    def error_results(self) -> list[dict[str, Any]]:
         """
         Returns results as list of dicts{record: error:} where  error field is not None
         """
         return list(filter(lambda x: x["error"] is not None, self.results()))
 
-    def is_failed(self):
+    def is_failed(self) -> bool:
         return not self.is_ok()
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Succeeded: {self.is_ok()}: Result JSON: {self.data}"
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Succeeded: {self.is_ok()}: Result JSON: {self.data!r}"
 
 
@@ -320,7 +324,7 @@ class Container:
     """
 
     @classmethod
-    def of(clz, container: dict):
+    def of(clz, container: dict) -> "Container":
         """
         Factory method to create a specific container object from raw JSON
 
@@ -352,7 +356,7 @@ class Container:
             raise ValueError(f"unsupported container type {container['cType']}")
 
     @staticmethod
-    def _is_valid_container(container):
+    def _is_valid_container(container: dict[str, Any]) -> None:
         if "cType" not in container:
             raise ValueError(
                 "no 'cType' container type entry - is this really a container?"
@@ -362,7 +366,7 @@ class Container:
         Container._is_valid_container(container)
         self.data = container
 
-    def _validate_type(self, c, expected_c_type):
+    def _validate_type(self, c: dict[str, Any], expected_c_type: str) -> None:
         if c["cType"] != expected_c_type:
             raise ValueError(
                 f"required {expected_c_type} container but is of cType {c['cType']}"
@@ -408,7 +412,7 @@ class ListContainer(Container):
         """
         return sys.maxsize
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.__class__.__name__}, id={self.data['globalId']!r},storesContainers={self.accept_containers()},\
 storesSubsamples={self.accept_subsamples}"
 
@@ -513,7 +517,7 @@ class GridContainer(Container):
     def percent_full(self) -> float:
         return (self.in_use() / self.capacity()) * 100
 
-    def used_locations(self):
+    def used_locations(self) -> list[tuple[int, int]]:
         """
         Returns
         -------
@@ -522,7 +526,7 @@ class GridContainer(Container):
         """
         return [(item["coordX"], item["coordY"]) for item in self.data["locations"]]
 
-    def free_locations(self):
+    def free_locations(self) -> list[tuple[int, int]]:
         """
         The inverse of 'used_locations' - gets empty grid cells
         Returns
@@ -537,25 +541,27 @@ class GridContainer(Container):
                     rc.append((col, row))
         return rc
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.__class__.__name__} id={self.data['globalId']!r}, storesContainers={self.accept_containers()},\
  storesSubsamples={self.accept_subsamples()}, percent_full={self.percent_full():.2f}"
 
 
 class SearchFilter:
     def __init__(
-        self, deleted_item_filter=DeletedItemFilter.EXCLUDE, owned_by: str | None = None
-    ):
+        self,
+        deleted_item_filter: DeletedItemFilter | None = DeletedItemFilter.EXCLUDE,
+        owned_by: str | None = None,
+    ) -> None:
         self.data: dict[str, Any] = {}
         if deleted_item_filter is not None:
             self.data["deletedItems"] = deleted_item_filter.name
         if owned_by is not None and len(owned_by) > 0:
             self.data["ownedBy"] = owned_by
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{str(self.data)}"
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         deleted = self.data.get("deletedItems")
         owned_by = self.data.get("ownedBy")
         try:
@@ -573,7 +579,7 @@ class SearchFilter:
             args.append(f"owned_by={owned_by!r}")
         return f"{self.__class__.__name__}({', '.join(args)})"
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, self.__class__):
             return NotImplemented
         return self.data == other.data
@@ -622,7 +628,7 @@ class Id:
     }
 
     @staticmethod
-    def is_valid_id(arg):
+    def is_valid_id(arg: int | str | dict | Container | Workbench | Sample) -> bool:
         try:
             Id(arg)
         except ValueError:
@@ -664,19 +670,19 @@ class Id:
                 f"Could not interpet {value!r} as an identifiable Inventory item."
             )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         rc = str(self.id)
         if hasattr(self, "prefix"):
             rc = "'" + self.prefix + rc + "'"
         return f"{self.__class__.__name__}({rc})"
 
-    def __str__(self):
+    def __str__(self) -> str:
         rc = str(self.id)
         if hasattr(self, "prefix"):
             rc = self.prefix + rc
         return rc
 
-    def __eq__(self, o):
+    def __eq__(self, o: object) -> bool:
         if not isinstance(o, self.__class__):
             return False
         if self.id != o.id:
@@ -716,13 +722,13 @@ class Id:
     def is_movable(self, maybe: bool = False) -> bool:
         return self.is_subsample(maybe) or self.is_container(maybe)
 
-    def get_type(self):
+    def get_type(self) -> str:
         return Id.PREFIX_TO_TYPE[self.prefix]
 
-    def get_api_endpoint(self):
+    def get_api_endpoint(self) -> str:
         return Id.PREFIX_TO_API[self.prefix]
 
-    def _check(self, prefix, maybe: bool):
+    def _check(self, prefix: str, maybe: bool) -> bool:
         if maybe:
             return not hasattr(self, "prefix") or self.prefix == prefix
         else:
@@ -840,7 +846,7 @@ class InventoryLink:
             d["versionPin"] = self.version_pin
         return d
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return (
             f"{self.__class__.__name__} ({self.relation_type!r}, "
             f"{self.target_global_id!r}, {self.version_pin!r})"
@@ -868,13 +874,13 @@ class StorageTemperature:
     def _toDict(self) -> dict:
         return {"unitId": self.units.value, "numericValue": self.degrees}
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.__class__.__name__} ({self.degrees}, {self.units!r})"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.degrees} {self.units}"
 
-    def __eq__(self, o):
+    def __eq__(self, o: object) -> bool:
         if not isinstance(o, self.__class__):
             return False
         return (
@@ -895,13 +901,13 @@ class Quantity:
     def _toDict(self) -> dict:
         return {"numericValue": self.value, "unitId": self.units["id"]}
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.__class__.__name__} ({self.value}, '{self.units['label']}')"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.value} {self.units['label']}"
 
-    def __eq__(self, o):
+    def __eq__(self, o: object) -> bool:
         if not isinstance(o, self.__class__):
             return False
         return (
@@ -970,7 +976,7 @@ class ExtraField:
             link=InventoryLink(relation_type, target_global_id, version_pin),
         )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         if self.data["type"] == ExtraFieldType.LINK.value:
             return (
                 f"{self.__class__.__name__} ({self.data['name']!r}, "
@@ -1019,17 +1025,17 @@ class SamplePost(ItemPost):
         tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
-        sample_template_id=None,
-        fields=None,
+        sample_template_id: int | str | None = None,
+        fields: Sequence[dict[str, Any]] | None = None,
         storage_temperature_min: StorageTemperature | None = None,
         storage_temperature_max: StorageTemperature | None = None,
         expiry_date: datetime.datetime | None = None,
         subsample_count: int | None = None,
         total_quantity: Quantity | None = None,
-        attachments=None,
+        attachments: list[IO[bytes]] | None = None,
         barcodes: list[Barcode] | None = None,
         location: "TargetLocation | None" = None,
-    ):
+    ) -> None:
         super().__init__(name, "SAMPLE", tags, description, extra_fields)
         ## converts arguments into JSON POST syntax
 
@@ -1067,11 +1073,11 @@ class InstrumentPost(ItemPost):
         tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
-        instrument_template_id=None,
-        fields=None,
-        attachments=None,
+        instrument_template_id: int | str | None = None,
+        fields: Sequence[dict[str, Any]] | None = None,
+        attachments: list[IO[bytes]] | None = None,
         barcodes: list[Barcode] | None = None,
-    ):
+    ) -> None:
         super().__init__(name, "INSTRUMENT", tags, description, extra_fields)
         ## converts arguments into JSON POST syntax
 
@@ -1120,17 +1126,17 @@ class TargetLocation:
         else:
             raise TypeError("location must be 'w', 't' or a Container, id or global Id")
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.__class__.__name__}: {self.data!r}"
 
 
 class BenchTargetLocation(TargetLocation):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__("w")
 
 
 class TopLevelTargetLocation(TargetLocation):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__("t")
 
 
@@ -1198,7 +1204,7 @@ class ContainerPost(ItemPost):
         self.data["canStoreSamples"] = can_store_samples
         self.data.update(location.data)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.__class__.__name__}: {self.data!r}"
 
 
@@ -1234,7 +1240,7 @@ class ImageContainerPost(ContainerPost):
     Define a new ImageContainer to create.
     """
 
-    def _setencoded(self, img_file):
+    def _setencoded(self, img_file: IO[bytes]) -> None:
         image_b64 = base64.b64encode(img_file.read()).decode("ascii")
         self.data["newBase64LocationsImage"] = "data:image/png;base64," + str(image_b64)
 
@@ -1333,7 +1339,7 @@ class InventoryClient(ClientBase):
 
     API_VERSION = "v1"
 
-    def _get_api_url(self):
+    def _get_api_url(self) -> str:
         """
         Returns an API server URL.
         :return: string URL
@@ -1344,13 +1350,13 @@ class InventoryClient(ClientBase):
     MAX_BULK = 100
 
     ## Helper method for generic bulk post
-    def _do_bulk(self, post_json):
+    def _do_bulk(self, post_json: dict[str, Any]) -> BulkOperationResult:
         resp_json = self.retrieve_api_results(
             "/bulk", request_type="POST", params=post_json
         )
         return BulkOperationResult(resp_json)
 
-    def bulk_create_sample(self, *sample_posts):
+    def bulk_create_sample(self, *sample_posts: SamplePost) -> BulkOperationResult:
         """
         Create up to MAX_BULK samples at once.
         Parameters
@@ -1376,14 +1382,14 @@ class InventoryClient(ClientBase):
         tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
-        sample_template_id=None,
-        fields=None,
+        sample_template_id: int | str | None = None,
+        fields: Sequence[dict[str, Any]] | None = None,
         storage_temperature_min: StorageTemperature | None = None,
         storage_temperature_max: StorageTemperature | None = None,
         expiry_date: datetime.datetime | None = None,
         subsample_count: int | None = None,
         total_quantity: Quantity | None = None,
-        attachments=None,
+        attachments: list[IO[bytes]] | None = None,
         barcodes: list[Barcode] | None = None,
     ) -> dict:
         """
@@ -1505,7 +1511,12 @@ class InventoryClient(ClientBase):
             merged.data.update(search_filter.data)
         return merged
 
-    def _do_simple_list(self, endpoint, pagination, sample_filter):
+    def _do_simple_list(
+        self,
+        endpoint: str,
+        pagination: Pagination | None,
+        sample_filter: SearchFilter | None,
+    ) -> dict[str, Any]:
         return self.retrieve_api_results(
             f"/{endpoint}",
             request_type="GET",
@@ -1516,7 +1527,7 @@ class InventoryClient(ClientBase):
         self,
         pagination: Pagination | None = None,
         sample_filter: SearchFilter | None = None,
-    ):
+    ) -> Iterator[dict[str, Any]]:
         """
         Streams all samples. Pagination argument sets batch size and ordering.
         Parameters
@@ -1533,7 +1544,7 @@ class InventoryClient(ClientBase):
         self,
         pagination: Pagination | None = None,
         sample_filter: SearchFilter | None = None,
-    ):
+    ) -> Iterator[dict[str, Any]]:
         """
         Streams all containers. Pagination argument sets batch size and ordering.
         Parameters
@@ -1563,7 +1574,7 @@ class InventoryClient(ClientBase):
             f"/{endpoint}/{s_id.as_id()}", request_type="PUT", params={"name": new_name}
         )
 
-    def set_image(self, item_id: str | dict, file) -> dict:
+    def set_image(self, item_id: str | dict, file: IO[bytes]) -> dict:
         """
         Sets image for a sample, subsample or container
 
@@ -1588,7 +1599,7 @@ class InventoryClient(ClientBase):
             f"/{endpoint}/{s_id.as_id()}", request_type="PUT", params=data
         )
 
-    def delete_sample(self, sample_id: int | str):
+    def delete_sample(self, sample_id: int | str) -> None:
         """
         Parameters
         ----------
@@ -1608,9 +1619,9 @@ class InventoryClient(ClientBase):
         tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
-        instrument_template_id=None,
-        fields=None,
-        attachments=None,
+        instrument_template_id: int | str | None = None,
+        fields: Sequence[dict[str, Any]] | None = None,
+        attachments: list[IO[bytes]] | None = None,
         barcodes: list[Barcode] | None = None,
     ) -> dict:
         """
@@ -1672,7 +1683,7 @@ class InventoryClient(ClientBase):
         """
         return self._do_simple_list("instruments", pagination, search_filter)
 
-    def delete_instrument(self, instrument_id: int | str):
+    def delete_instrument(self, instrument_id: int | str) -> None:
         """
         Marks an instrument as deleted, so it won't appear in Inventory UI and
         default listings.
@@ -1706,7 +1717,9 @@ class InventoryClient(ClientBase):
             request_type="PUT",
         )
 
-    def transfer_instrument_owner(self, instrument_id: int | str, new_owner: str):
+    def transfer_instrument_owner(
+        self, instrument_id: int | str, new_owner: str
+    ) -> dict[str, Any]:
         """
         Transfers the instrument to the new owner
         Parameters
@@ -1747,7 +1760,7 @@ class InventoryClient(ClientBase):
             request_type="POST",
         )
 
-    def get_instrument_revisions(self, instrument_id: int | str) -> Sequence[dict]:
+    def get_instrument_revisions(self, instrument_id: int | str) -> dict[str, Any]:
         """
         Returns list of historical revisions saved for the Instrument, starting from
         the earliest revision.
@@ -1766,7 +1779,7 @@ class InventoryClient(ClientBase):
             f"/instruments/{i_id.as_id()}/revisions/{revision_id}"
         )
 
-    def add_extra_fields(self, item_id: str | dict, *ExtraField) -> dict:
+    def add_extra_fields(self, item_id: str | dict, *ExtraField: ExtraField) -> dict:
         s_id = Id(item_id)
         endpoint = s_id.get_api_endpoint()
         toPut = []
@@ -1834,7 +1847,7 @@ class InventoryClient(ClientBase):
         """
         return self.retrieve_api_results(f"/files/{attachment_id}")
 
-    def upload_attachment(self, inventory_item: str | dict, file) -> dict:
+    def upload_attachment(self, inventory_item: str | dict, file: IO[bytes]) -> dict:
         """
         Uploads an attachment file to a sample, subsample or container.
         Parameters
@@ -1874,7 +1887,7 @@ class InventoryClient(ClientBase):
         self,
         attachment_id: str | int,
         file_path: str | BinaryIO,
-        chunk_size=128,
+        chunk_size: int = 128,
     ) -> None:
         url_base = self._get_api_url()
         return self.download_link_to_file(
@@ -1929,7 +1942,7 @@ class InventoryClient(ClientBase):
         subsample: int | str | dict,
         num_new_subsamples: int,
         quantity_per_subsample: float | None = None,
-    ):
+    ) -> list[dict[str, Any]] | BulkOperationResult:
         """
         Supports splitting of all or part of a subsample into 1 or more new
         subsamples.
@@ -1949,7 +1962,7 @@ class InventoryClient(ClientBase):
         A list of split subsamples
         """
 
-        def _do_call(ss_id, params):
+        def _do_call(ss_id: Id, params: dict[str, Any]) -> list[dict[str, Any]]:
             return self.retrieve_api_results(
                 f"/subSamples/{ss_id.as_id()}/actions/split",
                 request_type="POST",
@@ -2227,7 +2240,9 @@ class InventoryClient(ClientBase):
 
     @staticmethod
     def _sample_settings(
-        field_mappings: dict, template_id=None, template_info: dict | None = None
+        field_mappings: dict,
+        template_id: str | int | None = None,
+        template_info: dict | None = None,
     ) -> dict:
         InventoryClient._require_name_mapping(field_mappings, "sample")
         settings = {"fieldMappings": field_mappings}
@@ -2348,7 +2363,9 @@ class InventoryClient(ClientBase):
         settings = {"subSampleSettings": {"fieldMappings": field_mappings}}
         return self.import_csv_files(settings, subsamples_file=subsamples_file)
 
-    def bulk_create_container(self, *container_posts):
+    def bulk_create_container(
+        self, *container_posts: ContainerPost
+    ) -> BulkOperationResult:
         """
         Create up to MAX_BULK containers at once.
         Parameters
@@ -2369,7 +2386,9 @@ class InventoryClient(ClientBase):
         bulk_post = {"operationType": "CREATE", "records": toPost}
         return self._do_bulk(bulk_post)
 
-    def create_image_container(self, imageContainerPost: ImageContainerPost):
+    def create_image_container(
+        self, imageContainerPost: ImageContainerPost
+    ) -> dict[str, Any]:
         """
         Create a single image container
 
@@ -2390,7 +2409,7 @@ class InventoryClient(ClientBase):
     def add_locations_to_image_container(
         self,
         image_container: int | str | Container | dict,
-        *locations: Sequence[tuple],
+        *locations: Sequence[int],
     ) -> dict | None:
         """
         Adds 1 or more new locations to an existing image container.
@@ -2424,10 +2443,10 @@ class InventoryClient(ClientBase):
     def delete_locations_from_image_container(
         self,
         image_container: int | str | Container | dict,
-        *locations: Sequence[int],
-    ):
+        *locations: int,
+    ) -> dict[str, Any] | None:
         if len(locations) == 0:
-            return
+            return None
         image_c_id = self._id_as_container_id(image_container)
         to_delete = [
             {"id": loc_id, "deleteLocationRequest": True} for loc_id in locations
@@ -2471,7 +2490,7 @@ class InventoryClient(ClientBase):
         return container
 
     def get_container_by_id(
-        self, container_id: str | int, include_content=False
+        self, container_id: str | int, include_content: bool = False
     ) -> dict:
         c_id = Id(container_id)
         return self.retrieve_api_results(
@@ -2556,7 +2575,9 @@ class InventoryClient(ClientBase):
             f"/containers/{c_id.as_id()}", request_type="PUT", params=data
         )
 
-    def _id_as_container_id(self, target_container_id):
+    def _id_as_container_id(
+        self, target_container_id: int | str | dict | Container
+    ) -> Id:
         id_target = Id(target_container_id)
         if not id_target.is_container(maybe=True):
             raise ValueError("Target must be a container")
@@ -2564,9 +2585,9 @@ class InventoryClient(ClientBase):
 
     def add_items_to_list_container(
         self,
-        target_container_id,
-        *item_ids: str,
-    ) -> list:
+        target_container_id: int | str | dict | Container,
+        *item_ids: str | dict[str, Any] | Container,
+    ) -> BulkOperationResult:
         """
         Adds 1 or more items to a list container
 
@@ -2675,7 +2696,9 @@ class InventoryClient(ClientBase):
         bulk_post = self._create_bulk_move(id_target, grid_placement)
         return self._do_bulk(bulk_post)
 
-    def _do_add_to_list_container(self, items, id_target):
+    def _do_add_to_list_container(
+        self, items: Iterable[Id], id_target: Id
+    ) -> BulkOperationResult:
         coords = []
         for item in items:
             coords.append(
@@ -2688,7 +2711,7 @@ class InventoryClient(ClientBase):
         to_post = {"operationType": "MOVE", "records": coords}
         return self._do_bulk(to_post)
 
-    def _create_bulk_move(self, grid_id: Id, gp: GridPlacement):
+    def _create_bulk_move(self, grid_id: Id, gp: GridPlacement) -> dict[str, Any]:
         coords = []  # array of x,y coords
         ##
         if gp.filling_strategy == FillingStrategy.EXACT:
@@ -2705,22 +2728,27 @@ class InventoryClient(ClientBase):
 
             return {"operationType": "MOVE", "records": coords}
         else:
+            # Only AutoFit uses BY_ROW / BY_COLUMN, and its __init__ sets all four
+            column_index = cast(int, gp.column_index)
+            row_index = cast(int, gp.row_index)
+            total_columns = cast(int, gp.total_columns)
+            total_rows = cast(int, gp.total_rows)
             counter = _calculate_start_index(
-                gp.column_index,
-                gp.row_index,
-                gp.total_columns,
-                gp.total_rows,
+                column_index,
+                row_index,
+                total_columns,
+                total_rows,
                 gp.filling_strategy,
             )
             for ss_id in gp.items_to_move:
-                x = gp.column_index
-                y = gp.row_index
+                x = column_index
+                y = row_index
                 if gp.filling_strategy == FillingStrategy.BY_ROW:
-                    x = counter % gp.total_columns + 1
-                    y = int(counter / gp.total_columns) + 1
+                    x = counter % total_columns + 1
+                    y = int(counter / total_columns) + 1
                 elif gp.filling_strategy == FillingStrategy.BY_COLUMN:
-                    x = int(counter / gp.total_rows) + 1
-                    y = counter % gp.total_rows + 1
+                    x = int(counter / total_rows) + 1
+                    y = counter % total_rows + 1
                 coords.append(
                     {
                         "type": ss_id.get_type(),
@@ -2787,7 +2815,9 @@ class InventoryClient(ClientBase):
             "/listOfMaterials", request_type="POST", params=to_post
         )
 
-    def get_list_of_materials_for_document(self, document_id: str | int | dict):
+    def get_list_of_materials_for_document(
+        self, document_id: str | int | dict
+    ) -> list[dict[str, Any]]:
         """
         Gets all ListsOfMaterials belonging to one ELN document
 
@@ -2815,7 +2845,9 @@ class InventoryClient(ClientBase):
         doc_id = self._eln_record_id(document_id, "SD", "document")
         return self.retrieve_api_results(f"/listOfMaterials/forDocument/{doc_id}")
 
-    def get_list_of_materials_for_field(self, field_id: str | int | dict):
+    def get_list_of_materials_for_field(
+        self, field_id: str | int | dict
+    ) -> list[dict[str, Any]]:
         """
         Gets all lists of materials belonging to an ELN document field
 
@@ -2880,7 +2912,7 @@ class InventoryClient(ClientBase):
         """
         return self.retrieve_api_results(f"/listOfMaterials/{lom_id}")
 
-    def create_sample_template(self, sample_template_post: dict):
+    def create_sample_template(self, sample_template_post: dict) -> dict[str, Any]:
         """
         Creates a new SampleTemplate. Use  TemplateBuilder to create the
         template data structure required as sample_template_post parameter.
@@ -2929,7 +2961,9 @@ class InventoryClient(ClientBase):
         id_to_delete = Id(sample_template_id)
         self.doDelete("sampleTemplates", id_to_delete.as_id())
 
-    def set_sample_template_icon(self, sample_template_id: int | str, file):
+    def set_sample_template_icon(
+        self, sample_template_id: int | str, file: IO[bytes]
+    ) -> dict[str, Any]:
         """
         Parameters
         ----------
@@ -2949,8 +2983,8 @@ class InventoryClient(ClientBase):
         )
 
     def get_sample_template_icon(
-        self, sample_template_id: int | str, icon_id: int, outfile
-    ):
+        self, sample_template_id: int | str, icon_id: int, outfile: str | IO[bytes]
+    ) -> None:
         """
         Downloads the Sample Template's icon
 
@@ -2977,7 +3011,7 @@ class InventoryClient(ClientBase):
         self,
         pagination: Pagination | None = None,
         search_filter: SearchFilter | None = None,
-    ):
+    ) -> dict[str, Any]:
         """
         Paginated listing of SampleTemplates, optionally filtering by username (owner) or deletion status
 
@@ -3018,7 +3052,7 @@ class InventoryClient(ClientBase):
 
     def transfer_sample_template_owner(
         self, sample_template_id: int | str, new_owner: str
-    ):
+    ) -> dict[str, Any]:
         """
         Transfers the sample template to the new owner
         Parameters
@@ -3085,7 +3119,9 @@ class InventoryClient(ClientBase):
         id_to_delete = Id(instrument_template_id)
         self.doDelete("instrumentTemplates", id_to_delete.as_id())
 
-    def set_instrument_template_icon(self, instrument_template_id: int | str, file):
+    def set_instrument_template_icon(
+        self, instrument_template_id: int | str, file: IO[bytes]
+    ) -> dict[str, Any]:
         """
         Parameters
         ----------
@@ -3105,8 +3141,11 @@ class InventoryClient(ClientBase):
         )
 
     def get_instrument_template_icon(
-        self, instrument_template_id: int | str, icon_id: int, outfile
-    ):
+        self,
+        instrument_template_id: int | str,
+        icon_id: int,
+        outfile: str | IO[bytes],
+    ) -> None:
         """
         Downloads the Instrument Template's icon
 
@@ -3133,7 +3172,7 @@ class InventoryClient(ClientBase):
         self,
         pagination: Pagination | None = None,
         search_filter: SearchFilter | None = None,
-    ):
+    ) -> dict[str, Any]:
         """
         Paginated listing of InstrumentTemplates, optionally filtering by username
         (owner) or deletion status
@@ -3188,7 +3227,7 @@ class InventoryClient(ClientBase):
 
     def transfer_instrument_template_owner(
         self, instrument_template_id: int | str, new_owner: str
-    ):
+    ) -> dict[str, Any]:
         """
         Transfers the instrument template to the new owner
         Parameters
@@ -3226,7 +3265,9 @@ class InventoryClient(ClientBase):
             request_type="POST",
         )
 
-    def transfer_sample_owner(self, sample_id: int | str, new_owner: str):
+    def transfer_sample_owner(
+        self, sample_id: int | str, new_owner: str
+    ) -> dict[str, Any]:
         """
         Transfers the sample  to the new owner
         Parameters
@@ -3243,7 +3284,9 @@ class InventoryClient(ClientBase):
         """
         return self._do_transfer_owner("samples", Id(sample_id), new_owner)
 
-    def _do_transfer_owner(self, endpoint, item_id, new_owner):
+    def _do_transfer_owner(
+        self, endpoint: str, item_id: Id, new_owner: str
+    ) -> dict[str, Any]:
         return self.retrieve_api_results(
             f"/{endpoint}/{item_id.as_id()}/actions/changeOwner",
             request_type="PUT",
@@ -3397,8 +3440,12 @@ class InventoryClient(ClientBase):
 
 
 def _calculate_start_index(
-    col_start, row_start, total_columns, total_rows, filling_strategy
-):
+    col_start: int,
+    row_start: int,
+    total_columns: int,
+    total_rows: int,
+    filling_strategy: FillingStrategy,
+) -> int:
     if col_start < 1 or row_start < 1:
         raise ValueError("Columns and row starting position must be >= 1")
     if col_start > total_columns or row_start > total_rows:
@@ -3414,7 +3461,7 @@ def _calculate_start_index(
     return index - 1
 
 
-def gen_tags(tags) -> list[Tag]:
+def gen_tags(tags: Iterable[str]) -> list[Tag]:
     return [
         {"value": value, "ontologyName": None, "ontologyVersion": None, "uri": None}
         for value in tags
