@@ -544,7 +544,7 @@ class GridContainer(Container):
 
 class SearchFilter:
     def __init__(
-        self, deleted_item_filter=DeletedItemFilter.EXCLUDE, owned_by: str = None
+        self, deleted_item_filter=DeletedItemFilter.EXCLUDE, owned_by: str | None = None
     ):
         self.data: dict[str, Any] = {}
         if deleted_item_filter is not None:
@@ -991,7 +991,7 @@ class ItemPost:
         self,
         name: str,
         itemType: str,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
     ):
@@ -1016,19 +1016,19 @@ class SamplePost(ItemPost):
     def __init__(
         self,
         name: str,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         sample_template_id=None,
         fields=None,
-        storage_temperature_min: StorageTemperature = None,
-        storage_temperature_max: StorageTemperature = None,
-        expiry_date: datetime.datetime = None,
-        subsample_count: int = None,
-        total_quantity: Quantity = None,
+        storage_temperature_min: StorageTemperature | None = None,
+        storage_temperature_max: StorageTemperature | None = None,
+        expiry_date: datetime.datetime | None = None,
+        subsample_count: int | None = None,
+        total_quantity: Quantity | None = None,
         attachments=None,
         barcodes: list[Barcode] | None = None,
-        location: "TargetLocation" = None,
+        location: "TargetLocation | None" = None,
     ):
         super().__init__(name, "SAMPLE", tags, description, extra_fields)
         ## converts arguments into JSON POST syntax
@@ -1064,7 +1064,7 @@ class InstrumentPost(ItemPost):
     def __init__(
         self,
         name: str,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         instrument_template_id=None,
@@ -1179,12 +1179,12 @@ class ContainerPost(ItemPost):
     def __init__(
         self,
         name: str,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         can_store_containers: bool = True,
         can_store_samples: bool = True,
-        location: TargetLocation = None,
+        location: TargetLocation | None = None,
     ):
         if location is None:
             location = TopLevelTargetLocation()
@@ -1210,12 +1210,12 @@ class ListContainerPost(ContainerPost):
     def __init__(
         self,
         name: str,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         can_store_containers: bool = True,
         can_store_samples: bool = True,
-        location: TargetLocation = None,
+        location: TargetLocation | None = None,
     ):
         super().__init__(
             name,
@@ -1243,12 +1243,12 @@ class ImageContainerPost(ContainerPost):
         name: str,
         image_file: str | io.BufferedReader,
         locations: Sequence | None = None,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         can_store_containers: bool = True,
         can_store_samples: bool = True,
-        location: TargetLocation = None,
+        location: TargetLocation | None = None,
     ):
         """
         Parameters
@@ -1301,12 +1301,12 @@ class GridContainerPost(ContainerPost):
         name: str,
         row_count: int,
         column_count: int,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         can_store_containers: bool = True,
         can_store_samples: bool = True,
-        location: TargetLocation = None,
+        location: TargetLocation | None = None,
     ):
         super().__init__(
             name,
@@ -1373,16 +1373,16 @@ class InventoryClient(ClientBase):
     def create_sample(
         self,
         name: str,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         sample_template_id=None,
         fields=None,
-        storage_temperature_min: StorageTemperature = None,
-        storage_temperature_max: StorageTemperature = None,
-        expiry_date: datetime.datetime = None,
-        subsample_count: int = None,
-        total_quantity: Quantity = None,
+        storage_temperature_min: StorageTemperature | None = None,
+        storage_temperature_max: StorageTemperature | None = None,
+        expiry_date: datetime.datetime | None = None,
+        subsample_count: int | None = None,
+        total_quantity: Quantity | None = None,
         attachments=None,
         barcodes: list[Barcode] | None = None,
     ) -> dict:
@@ -1442,7 +1442,9 @@ class InventoryClient(ClientBase):
         return self.retrieve_api_results(f"/subSamples/{ss_id.as_id()}")
 
     def list_samples(
-        self, pagination: Pagination = None, sample_filter: SearchFilter = None
+        self,
+        pagination: Pagination | None = None,
+        sample_filter: SearchFilter | None = None,
     ) -> dict:
         """
         Parameters
@@ -1456,7 +1458,9 @@ class InventoryClient(ClientBase):
         return self._do_simple_list("samples", pagination, sample_filter)
 
     def list_top_level_containers(
-        self, pagination: Pagination = None, sample_filter: SearchFilter = None
+        self,
+        pagination: Pagination | None = None,
+        sample_filter: SearchFilter | None = None,
     ) -> dict:
         """
         Parameters
@@ -1470,7 +1474,9 @@ class InventoryClient(ClientBase):
         return self._do_simple_list("containers", pagination, sample_filter)
 
     def list_subsamples(
-        self, pagination: Pagination = None, sample_filter: SearchFilter = None
+        self,
+        pagination: Pagination | None = None,
+        sample_filter: SearchFilter | None = None,
     ) -> dict:
         """
         Parameters
@@ -1507,7 +1513,9 @@ class InventoryClient(ClientBase):
         )
 
     def stream_samples(
-        self, pagination: Pagination = None, sample_filter: SearchFilter = None
+        self,
+        pagination: Pagination | None = None,
+        sample_filter: SearchFilter | None = None,
     ):
         """
         Streams all samples. Pagination argument sets batch size and ordering.
@@ -1522,7 +1530,9 @@ class InventoryClient(ClientBase):
         return self._stream("samples", self._with_filter(pagination, sample_filter))
 
     def stream_top_level_containers(
-        self, pagination: Pagination = None, sample_filter: SearchFilter = None
+        self,
+        pagination: Pagination | None = None,
+        sample_filter: SearchFilter | None = None,
     ):
         """
         Streams all containers. Pagination argument sets batch size and ordering.
@@ -1595,7 +1605,7 @@ class InventoryClient(ClientBase):
     def create_instrument(
         self,
         name: str,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         instrument_template_id=None,
@@ -1647,7 +1657,9 @@ class InventoryClient(ClientBase):
         return self.retrieve_api_results(f"/instruments/{i_id.as_id()}")
 
     def list_instruments(
-        self, pagination: Pagination = None, search_filter: SearchFilter = None
+        self,
+        pagination: Pagination | None = None,
+        search_filter: SearchFilter | None = None,
     ) -> dict:
         """
         Parameters
@@ -1916,7 +1928,7 @@ class InventoryClient(ClientBase):
         self,
         subsample: int | str | dict,
         num_new_subsamples: int,
-        quantity_per_subsample: float = None,
+        quantity_per_subsample: float | None = None,
     ):
         """
         Supports splitting of all or part of a subsample into 1 or more new
@@ -1993,7 +2005,9 @@ class InventoryClient(ClientBase):
             )
             return BulkOperationResult(rc)
 
-    def duplicate(self, item_to_duplicate: str | dict, new_name: str = None) -> dict:
+    def duplicate(
+        self, item_to_duplicate: str | dict, new_name: str | None = None
+    ) -> dict:
         """
         Parameters
         ----------
@@ -2016,7 +2030,10 @@ class InventoryClient(ClientBase):
         return rc
 
     def search(
-        self, query: str, pagination: Pagination = None, result_type: ResultType = None
+        self,
+        query: str,
+        pagination: Pagination | None = None,
+        result_type: ResultType | None = None,
     ) -> dict:
         """
         Searches by a query, optionally paginated or restricted to a particular type (container,
@@ -2129,9 +2146,9 @@ class InventoryClient(ClientBase):
     def import_csv_files(
         self,
         import_settings: dict,
-        containers_file: BinaryIO = None,
-        samples_file: BinaryIO = None,
-        subsamples_file: BinaryIO = None,
+        containers_file: BinaryIO | None = None,
+        samples_file: BinaryIO | None = None,
+        subsamples_file: BinaryIO | None = None,
     ) -> dict:
         """
         Imports one or more CSV files (containers, samples, subsamples) in a
@@ -2210,7 +2227,7 @@ class InventoryClient(ClientBase):
 
     @staticmethod
     def _sample_settings(
-        field_mappings: dict, template_id=None, template_info: dict = None
+        field_mappings: dict, template_id=None, template_info: dict | None = None
     ) -> dict:
         InventoryClient._require_name_mapping(field_mappings, "sample")
         settings = {"fieldMappings": field_mappings}
@@ -2230,7 +2247,7 @@ class InventoryClient(ClientBase):
         samples_file: BinaryIO,
         field_mappings: dict,
         template_id: str | int | None = None,
-        template_info: dict = None,
+        template_info: dict | None = None,
     ) -> dict:
         """
         Imports a CSV file of samples.
@@ -2426,12 +2443,12 @@ class InventoryClient(ClientBase):
     def create_list_container(
         self,
         name: str,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         can_store_containers: bool = True,
         can_store_samples: bool = True,
-        location: TargetLocation = None,
+        location: TargetLocation | None = None,
     ) -> dict:
         """
         Creates a single List Container, either 'top-level',  on the Workbench,
@@ -2466,12 +2483,12 @@ class InventoryClient(ClientBase):
         name: str,
         row_count: int,
         column_count: int,
-        tags: list[Tag] = None,
+        tags: list[Tag] | None = None,
         description: str | None = None,
         extra_fields: Sequence | None = None,
         can_store_containers: bool = True,
         can_store_samples: bool = True,
-        location: TargetLocation = None,
+        location: TargetLocation | None = None,
     ) -> dict:
         """
         Parameters
@@ -2720,7 +2737,7 @@ class InventoryClient(ClientBase):
         eln_field_id: str | int | dict,
         name: str,
         *materials: str | dict,
-        description: str = None,
+        description: str | None = None,
     ) -> dict:
         """
         Creates a new ListOfMaterials, attached to an ELN text field.
@@ -2957,7 +2974,9 @@ class InventoryClient(ClientBase):
         )
 
     def list_sample_templates(
-        self, pagination: Pagination = None, search_filter: SearchFilter = None
+        self,
+        pagination: Pagination | None = None,
+        search_filter: SearchFilter | None = None,
     ):
         """
         Paginated listing of SampleTemplates, optionally filtering by username (owner) or deletion status
@@ -3111,7 +3130,9 @@ class InventoryClient(ClientBase):
         )
 
     def list_instrument_templates(
-        self, pagination: Pagination = None, search_filter: SearchFilter = None
+        self,
+        pagination: Pagination | None = None,
+        search_filter: SearchFilter | None = None,
     ):
         """
         Paginated listing of InstrumentTemplates, optionally filtering by username
@@ -3232,7 +3253,7 @@ class InventoryClient(ClientBase):
     def barcode(
         self,
         global_id: str | dict,
-        outfile: str = None,
+        outfile: str | None = None,
         barcode_type: BarcodeFormat = BarcodeFormat.BARCODE,
     ) -> bytes:
         """
@@ -3291,10 +3312,10 @@ class InventoryClient(ClientBase):
         self,
         enabled: bool,
         provider: str = "IGSN_DATACITE",
-        server_url: str = None,
-        username: str = None,
-        password: str = None,
-        repository_prefix: str = None,
+        server_url: str | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        repository_prefix: str | None = None,
     ) -> dict:
         """
         Updates the settings for the given identifier provider.

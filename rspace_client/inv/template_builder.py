@@ -26,7 +26,7 @@ class FieldDefinitionBuilder:
             raise ValueError("Name cannot be empty or None")
         return {"name": name, "type": f_type}
 
-    def radio(self, name: str, options: list, selected: str = None):
+    def radio(self, name: str, options: list, selected: str | None = None):
         """
         Parameters
         ----------
@@ -48,7 +48,7 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def choice(self, name: str, options: list, selected: list = None):
+    def choice(self, name: str, options: list, selected: list | None = None):
         """
         Parameters
         ----------
@@ -73,21 +73,21 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def string(self, name: str, default: str = None):
+    def string(self, name: str, default: str | None = None):
         f = self._set_name(name, "String")
         if default is not None:
             f["content"] = default
         self.fields.append(f)
         return self
 
-    def text(self, name: str, default: str = None):
+    def text(self, name: str, default: str | None = None):
         f = self._set_name(name, "Text")
         if default is not None:
             f["content"] = default
         self.fields.append(f)
         return self
 
-    def number(self, name: str, default: numeric = None):
+    def number(self, name: str, default: numeric | None = None):
         """
         Parameters
         ----------
@@ -188,7 +188,7 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def attachment(self, name: str, desc: str = None):
+    def attachment(self, name: str, desc: str | None = None):
         """
         Parameters
         ----------
@@ -208,7 +208,7 @@ class FieldDefinitionBuilder:
         self.fields.append(f)
         return self
 
-    def uri(self, name: str, uri: str = None):
+    def uri(self, name: str, uri: str | None = None):
         """
         Parameters
         ----------
@@ -238,7 +238,7 @@ class FieldDefinitionBuilder:
     def link(
         self,
         name: str,
-        allowed_relation_types: list = None,
+        allowed_relation_types: list | None = None,
         mandatory: bool = False,
     ):
         """

@@ -44,7 +44,7 @@ class ELNClient(ClientBase):
 
         return self.retrieve_api_results("/documents", params)
 
-    def stream_documents(self, pagination: Pagination = None):
+    def stream_documents(self, pagination: Pagination | None = None):
         return self._stream("documents", pagination)
 
     def get_documents_advanced_query(
@@ -910,7 +910,7 @@ class ELNClient(ClientBase):
     def import_tree(
         self,
         data_dir: str,
-        parent_folder_id: int = None,
+        parent_folder_id: int | None = None,
         ignore_hidden_folders: bool = True,
         halt_on_error: bool = False,
         doc_creation=DocumentCreationStrategy.DOC_PER_FILE,

@@ -95,11 +95,6 @@ ignore = ["E501"]
 [tool.mypy]
 python_version = "3.10"
 ignore_missing_imports = true
-# Much of this code predates type hints and puts `= None` defaults on
-# non-Optional annotations. implicit_optional keeps mypy's pre-1.0 behaviour of
-# treating those as Optional, so this tooling change doesn't have to edit every
-# signature. Remove it once the code is fully typed.
-implicit_optional = true
 exclude = ["rspace_client/notebook_sync"]
 
 # rspace_client.fs and its offline mock server reached main after the tooling
