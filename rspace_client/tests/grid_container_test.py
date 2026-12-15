@@ -1,21 +1,28 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Created on Mon Oct  4 19:10:42 2021
 
 @author: richard
 """
-import unittest
-from rspace_client.inv.inv import GridContainer, Container, GridLocation
-from rspace_client.tests import base_test
+
 import json
+import unittest
+
+from rspace_client.inv.inv import (
+    Container,
+    GridContainer,
+    GridContainerPost,
+    GridLocation,
+    ListContainer,
+)
+from rspace_client.tests import base_test
 
 
 class GridContainerTest(unittest.TestCase):
     def setUp(self):
         ## a grid container with 7 rows and 3 columns, cotaining 10 subsamples.
         path = base_test.get_datafile("container_by_id.json")
-        with open(path, "r") as container:
+        with open(path) as container:
             container_json = json.load(container)
             self.container = GridContainer(container_json)
 
@@ -75,3 +82,14 @@ class GridContainerTest(unittest.TestCase):
 
         self.assertEqual(cell1, cell2)
         self.assertNotEqual(cell1, other)
+
+    def test_grid_container_post_sends_grid_type(self):
+        post = GridContainerPost("box", row_count=2, column_count=3)
+        self.assertEqual("GRID", post.data["cType"])
+        self.assertEqual({"columnsNumber": 3, "rowsNumber": 2}, post.data["gridLayout"])
+
+    def test_list_container_of_is_list(self):
+        container = Container.of({"cType": "LIST"})
+        self.assertIsInstance(container, ListContainer)
+        self.assertTrue(container.is_list())
+        self.assertFalse(container.is_grid())
