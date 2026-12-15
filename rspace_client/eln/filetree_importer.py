@@ -82,7 +82,8 @@ class TreeImporter:
         if name in ("", os.curdir, os.pardir):
             # ".", "./" and "..": use the directory's real name. Not for every path,
             # or a symlinked directory would be named after its target.
-            name = os.path.basename(os.path.realpath(data_dir))
+            # A filesystem root has no name: use the path as given.
+            name = os.path.basename(os.path.realpath(data_dir)) or data_dir
         folder = self.cli.create_folder(_sanitize(name), parent_folder_id)
         path2Id[data_dir] = folder["globalId"]
         all_rs_files = []

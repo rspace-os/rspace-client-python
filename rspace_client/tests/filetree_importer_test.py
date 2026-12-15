@@ -219,6 +219,18 @@ class Path2IdTest(unittest.TestCase):
         self.import_tree(self.root)
         self.assertEqual("data", self.client.folders[0])
 
+    def test_a_filesystem_root_gets_a_folder_name(self):
+        # basename("/") is "", and the real client refuses an empty folder name.
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(os.path.abspath(os.sep))
+        for data_dir in [os.curdir, os.path.abspath(os.sep)]:
+            with (
+                self.subTest(data_dir=data_dir),
+                mock.patch.object(os, "walk", lambda *args, **kwargs: iter([])),
+            ):
+                self.import_tree(data_dir)
+                self.assertNotEqual("", self.client.folders[-1])
+
 
 class StripTrailingSeparatorTest(unittest.TestCase):
     # CI runs on Linux only, so Windows rules are checked through ntpath.
