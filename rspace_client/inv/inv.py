@@ -561,10 +561,11 @@ class SearchFilter:
         try:
             deleted_filter = DeletedItemFilter[deleted] if deleted is not None else None
             rebuilt = SearchFilter(deleted_filter, owned_by)
-        except (KeyError, TypeError):
+        except Exception:  # only chooses the format: repr() must not raise
             rebuilt = None
         if rebuilt is None or rebuilt.data != self.data:
-            # data was edited by hand: a constructor call would rebuild a different filter
+            # The constructor wouldn't rebuild this data (edited by hand, or a filter
+            # that isn't a DeletedItemFilter), so show the data itself.
             return f"<{self.__class__.__name__} data={self.data!r}>"
         deleted_arg = f"DeletedItemFilter.{deleted}" if deleted is not None else "None"
         args = [f"deleted_item_filter={deleted_arg}"]

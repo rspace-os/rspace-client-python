@@ -94,7 +94,8 @@ All notable changes to this project will be documented in this file
   `repr()` raised `KeyError` unless both a deleted-item filter and an owner were set (and
   then quoted the owner twice). Filters with the same settings are now equal, and `repr()`
   shows the constructor call, e.g. `SearchFilter(deleted_item_filter=DeletedItemFilter.EXCLUDE,
-  owned_by='user1a')`.
+  owned_by='user1a')`, or `<SearchFilter data={...}>` when no constructor call would rebuild
+  the same filter.
 
 - Moved `pyproject.toml` to the standard PEP 621 `[project]` table, built
   with Poetry 2.3 or later. Python 3.14 is now tested and listed as supported.

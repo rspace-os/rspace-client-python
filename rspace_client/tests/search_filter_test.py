@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from rspace_client.inv.inv import DeletedItemFilter, SearchFilter
+from rspace_client.inv.inv import DeletedItemFilter, ResultType, SearchFilter
 
 
 class SearchFilterTest(unittest.TestCase):
@@ -75,6 +75,21 @@ class SearchFilterTest(unittest.TestCase):
                 f = SearchFilter(owned_by="user1a")
                 f.data[key] = value
                 self.assertEqual(f"<SearchFilter data={f.data!r}>", repr(f))
+
+    def test_repr_does_not_raise_when_checking_the_owner_does(self):
+        class OddOwner(str):
+            def __len__(self):
+                raise ValueError("no length")
+
+        f = SearchFilter()
+        f.data["ownedBy"] = OddOwner("user1a")
+        self.assertEqual(f"<SearchFilter data={f.data!r}>", repr(f))
+
+    def test_repr_shows_data_for_a_filter_that_is_not_a_deleted_item_filter(self):
+        self.assertEqual(
+            "<SearchFilter data={'deletedItems': 'SAMPLE'}>",
+            repr(SearchFilter(ResultType.SAMPLE)),
+        )
 
     def test_is_not_hashable(self):
         with self.assertRaises(TypeError):
