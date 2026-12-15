@@ -16,7 +16,9 @@ class AbsValidator:
 # The number text RSpace accepts in a number field (checked against the server):
 # optional sign, digits with an optional decimal point, optional exponent, or ""
 # for an empty field. It rejects nan, inf, "True", "1_000", "1,5" and surrounding spaces.
-_NUMBER_TEXT = re.compile(r"([+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)?", re.ASCII)
+# The point and its digits are one group: "\d+\.?\d*" splits a digit run many ways
+# and backtracks quadratically on long malformed text.
+_NUMBER_TEXT = re.compile(r"([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?)?", re.ASCII)
 
 
 class Number(AbsValidator):

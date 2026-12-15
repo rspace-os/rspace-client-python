@@ -6,6 +6,7 @@ Created on Mon Oct  4 19:10:42 2021
 """
 
 import datetime as dt
+import time
 import unittest
 
 import rspace_client.validators as v
@@ -27,6 +28,12 @@ class ValidatorTest(unittest.TestCase):
         validator.validate(3.2e10)
         self.assertRaises(TypeError, validator.validate, "Hello")
         self.assertRaises(TypeError, validator.validate, dict())
+
+    def test_long_malformed_number_text_is_rejected_quickly(self):
+        # Backtracking that grows with the square of the length took seconds here.
+        start = time.perf_counter()
+        self.assertRaises(TypeError, v.Number().validate, "1" * 20000 + "x")
+        self.assertLess(time.perf_counter() - start, 0.5)
 
     def test_validate_all_of(self):
         validator = v.AllOf(["a", "b", "c"])
