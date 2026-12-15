@@ -58,10 +58,6 @@ class TreeImporter:
         assert_is_readable_dir(data_dir)
         path2Id: dict[str, str] = {}
 
-        def _is_subfolder_tree_required(doc_creation):
-            # os.walk visits each folder once, so no folder is created twice.
-            return doc_creation in (DCS.DOC_PER_FILE, DCS.DOC_PER_SUBFOLDER)
-
         # maintain mapping of local directory paths to RSpace folder Ids
         result: dict[str, Any] = {}
         result["status"] = "FAILED"
@@ -73,18 +69,19 @@ class TreeImporter:
         )
         path2Id[data_dir] = folder["globalId"]
         all_rs_files = []
+        create_subfolders = doc_creation in (DCS.DOC_PER_FILE, DCS.DOC_PER_SUBFOLDER)
 
         for dirName, subdirList, fileList in os.walk(data_dir):
             if ignore_hidden_folders:
                 _filter_dot_files(subdirList)
                 _filter_dot_files(fileList)
-            for sf in subdirList:
-                if _is_subfolder_tree_required(doc_creation):
+            if create_subfolders:
+                # os.walk visits each folder once, so no folder is created twice.
+                for sf in subdirList:
                     rs_folder = self.cli.create_folder(
                         _sanitize(os.path.basename(sf)), path2Id[dirName]
                     )
-                    sf_path = os.path.join(dirName, sf)
-                    path2Id[sf_path] = rs_folder["globalId"]
+                    path2Id[os.path.join(dirName, sf)] = rs_folder["globalId"]
             rs_files_in_subdir = []
 
             for f in fileList:
