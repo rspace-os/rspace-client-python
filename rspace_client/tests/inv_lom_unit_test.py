@@ -39,7 +39,7 @@ class ListOfMaterialsForDocumentTest(unittest.TestCase):
                 self.subTest(document=document),
                 self.assertRaisesRegex(
                     ValueError,
-                    "is not a document: a document's global ID starts with SD",
+                    "is not a global ID starting with SD",
                 ),
             ):
                 self.client.get_list_of_materials_for_document(document)

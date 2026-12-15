@@ -183,18 +183,21 @@ class ClientBase:
         return headers
 
     @staticmethod
-    def _get_numeric_record_id(global_id):
+    def _get_numeric_record_id(global_id, prefix=None):
         """
         Gets numeric part of a global ID.
-        :param global_id: global ID (for example, SD123 or FM12)
+        :param global_id: global ID (for example, SD123 or FM12) or a plain number
+        :param prefix: if given, the only global ID prefix accepted (for example, SD);
+            a plain number is still accepted
         :return: numeric record id
         """
-        if re.match(r"[a-zA-Z]{2}\d+$", str(global_id)) is not None:
-            return int(global_id[2:])
-        elif re.match(r"\d+$", str(global_id)) is not None:
-            return int(global_id)
-        else:
+        match = re.match(r"([a-zA-Z]{2})?(\d+)$", str(global_id))
+        if match is None:
             raise ValueError(f"{global_id} is not a valid global ID")
+        found_prefix, number = match.groups()
+        if prefix and found_prefix and found_prefix.upper() != prefix:
+            raise ValueError(f"{global_id} is not a global ID starting with {prefix}")
+        return int(number)
 
     @staticmethod
     def _get_formated_error_message(json_error):

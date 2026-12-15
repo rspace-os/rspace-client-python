@@ -2776,12 +2776,7 @@ class InventoryClient(ClientBase):
                 )
             document_id = from_dict
         # A field or other record's id gets a 404 or another document's lists.
-        prefix = str(document_id)[:2]
-        if prefix.isalpha() and prefix.upper() != "SD":
-            raise ValueError(
-                f"{document_id} is not a document: a document's global ID starts with SD"
-            )
-        doc_id = self._get_numeric_record_id(document_id)
+        doc_id = self._get_numeric_record_id(document_id, prefix="SD")
         return self.retrieve_api_results(f"/listOfMaterials/forDocument/{doc_id}")
 
     def get_list_of_materials_for_field(self, field_id: str | int):
