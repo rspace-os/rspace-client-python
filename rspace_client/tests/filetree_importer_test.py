@@ -1,10 +1,12 @@
+import ntpath
 import os
+import posixpath
 import tempfile
 import unittest
 from unittest import mock
 
 from rspace_client.eln.dcs import DocumentCreationStrategy as DCS
-from rspace_client.eln.filetree_importer import TreeImporter
+from rspace_client.eln.filetree_importer import TreeImporter, _strip_trailing_separator
 
 
 class RecordingClient:
@@ -160,3 +162,80 @@ class Path2IdTest(unittest.TestCase):
         path2Id = self.import_tree(self.root, doc_creation=DCS.DOC_PER_SUBFOLDER)
         summaries = [k for k, v in path2Id.items() if v.startswith("SD")]
         self.assertEqual(2, len(summaries))
+
+    def test_a_trailing_slash_names_the_root_folder_and_keys_it_like_its_children(self):
+        # basename("data/") is "": ELNClient.create_folder refused the empty name
+        # (ValueError), so nothing was imported. RecordingClient records the name.
+        make_tree(self.root, ["a.txt", "sub/b.txt"])
+        path2Id = self.import_tree(self.root + os.sep)
+        self.assertEqual("data", self.client.folders[0])
+        self.assertEqual(
+            {
+                self.root,
+                os.path.join(self.root, "a.txt"),
+                os.path.join(self.root, "sub"),
+                os.path.join(self.root, "sub", "b.txt"),
+            },
+            set(path2Id),
+        )
+
+    def test_dot_paths_name_the_folder_after_the_real_directory(self):
+        make_tree(self.root, ["a.txt"])
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+        for data_dir in [".", "./"]:
+            with self.subTest(data_dir=data_dir):
+                path2Id = self.import_tree(data_dir)
+                self.assertEqual("data", self.client.folders[0])
+                self.assertEqual({".", os.path.join(".", "a.txt")}, set(path2Id))
+        os.chdir(os.path.join(self.root, os.pardir))
+        self.import_tree(os.path.join("data", os.pardir))
+        self.assertEqual(os.path.basename(self.tmp.name), self.client.folders[0])
+
+    def test_dot_dot_after_a_symlink_imports_the_directory_it_points_to(self):
+        # normpath("link/../x") is "x", but on disk it is the link target's sibling.
+        make_tree(self.root, ["x/near.txt"])
+        make_tree(os.path.join(self.tmp.name, "elsewhere"), ["x/far.txt"])
+        os.makedirs(os.path.join(self.tmp.name, "elsewhere", "inner"))
+        try:
+            os.symlink(
+                os.path.join(self.tmp.name, "elsewhere", "inner"),
+                os.path.join(self.root, "link"),
+                target_is_directory=True,
+            )
+        except (OSError, NotImplementedError):
+            self.skipTest("cannot create symlinks here")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+        self.import_tree(os.path.join("link", os.pardir, "x"))
+        self.assertEqual(["far.txt"], self.client.uploads)
+
+    def test_a_symlinked_directory_is_named_after_the_link(self):
+        make_tree(os.path.join(self.tmp.name, "real_target"), ["a.txt"])
+        try:
+            os.symlink(os.path.join(self.tmp.name, "real_target"), self.root)
+        except (OSError, NotImplementedError):
+            self.skipTest("cannot create symlinks here")
+        self.import_tree(self.root)
+        self.assertEqual("data", self.client.folders[0])
+
+
+class StripTrailingSeparatorTest(unittest.TestCase):
+    # CI runs on Linux only, so Windows rules are checked through ntpath.
+    def test_strips_a_trailing_separator_but_leaves_roots_alone(self):
+        for pathmod, given, expected in [
+            (posixpath, "data/", "data"),
+            (posixpath, "//data//", "//data"),
+            (posixpath, "/", "/"),
+            (posixpath, "data", "data"),
+            (ntpath, "data\\", "data"),
+            (ntpath, "C:\\data\\", "C:\\data"),
+            (ntpath, "C:\\", "C:\\"),  # "C:" would be the current directory on C:
+            (ntpath, "C:\\\\", "C:\\"),
+            (ntpath, "C:/", "C:/"),
+            (ntpath, "C:", "C:"),
+            (ntpath, "\\\\srv\\share\\", "\\\\srv\\share\\"),
+            (ntpath, "\\\\srv\\share\\\\", "\\\\srv\\share\\"),
+        ]:
+            with self.subTest(path=given, os=pathmod.__name__):
+                self.assertEqual(expected, _strip_trailing_separator(given, pathmod))

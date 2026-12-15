@@ -85,6 +85,11 @@ All notable changes to this project will be documented in this file
 
   Potentially breaking: code that looks up a document in `path2Id` by its name needs its
   file path instead.
+- Fixed `import_tree("data/")` (a trailing slash) failing with `ValueError: Name is a
+  required argument` before importing anything: the top folder's name came out empty. The
+  top folder is still named as given (a symlinked directory after the link), except that
+  `import_tree(".")`, `"./"` and `".."` now use the directory's real name, not `.` or `..`.
+  Keys in `path2Id` keep the path as given, without the trailing slash.
 
 - Moved `pyproject.toml` to the standard PEP 621 `[project]` table, built
   with Poetry 2.3 or later. Python 3.14 is now tested and listed as supported.
