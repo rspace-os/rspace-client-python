@@ -72,7 +72,9 @@ All notable changes to this project will be documented in this file
   the import stopped partway.
 - Fixed `InventoryClient.get_list_of_materials_for_document` raising `ValueError` when
   given the document as a dict (from `ELNClient.get_document` or `create_document`), as its
-  docstring allows.
+  docstring allows. It now raises `ValueError` for another record's id, such as a field
+  (`FD123`, or a field dict), instead of asking the server for a document with that number,
+  and `TypeError` for a dict with neither `globalId` nor `id`.
 
 - Moved `pyproject.toml` to the standard PEP 621 `[project]` table, built
   with Poetry 2.3 or later. Python 3.14 is now tested and listed as supported.

@@ -2760,9 +2760,27 @@ class InventoryClient(ClientBase):
         -------
         A List of List Of Materials
 
+        Raises
+        ------
+        ValueError
+            If document_id is not a document's: a field's (FD123) or another
+            record's global ID, or not an ID at all.
+        TypeError
+            If document_id is a dict with neither 'globalId' nor 'id'.
         """
         if isinstance(document_id, dict):
-            document_id = document_id["id"]
+            from_dict = document_id.get("globalId") or document_id.get("id")
+            if from_dict is None:
+                raise TypeError(
+                    "Could not interpret dict as an ELN document: no 'globalId' or 'id'."
+                )
+            document_id = from_dict
+        # A field or other record's id gets a 404 or another document's lists.
+        prefix = str(document_id)[:2]
+        if prefix.isalpha() and prefix.upper() != "SD":
+            raise ValueError(
+                f"{document_id} is not a document: a document's global ID starts with SD"
+            )
         doc_id = self._get_numeric_record_id(document_id)
         return self.retrieve_api_results(f"/listOfMaterials/forDocument/{doc_id}")
 
