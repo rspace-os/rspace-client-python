@@ -52,11 +52,11 @@ exclude = ["examples/*", "rspace_client/tests/*"]
 
 [dependency-groups]
 dev = [
-  "python-dotenv>=1.1.1,<2",
+  "python-dotenv>=1.2.4,<2",
   "pytest>=8.0.0,<9",
   "pytest-cov>=5.0.0",
-  "responses>=0.26.2,<0.27",
-  "universal-pathlib>=0.2",
+  "responses>=0.26.3,<0.27",
+  "universal-pathlib>=0.3.11",
   "ruff==0.16.3",
   "mypy==2.3.1",
   "pre-commit>=3.7",
