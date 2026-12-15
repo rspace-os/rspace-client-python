@@ -556,17 +556,20 @@ class SearchFilter:
         return f"{str(self.data)}"
 
     def __repr__(self):
-        known = {"deletedItems", "ownedBy"}
         deleted = self.data.get("deletedItems")
-        if not known.issuperset(self.data) or (
-            deleted is not None and deleted not in DeletedItemFilter.__members__
-        ):
+        owned_by = self.data.get("ownedBy")
+        try:
+            deleted_filter = DeletedItemFilter[deleted] if deleted is not None else None
+            rebuilt = SearchFilter(deleted_filter, owned_by)
+        except (KeyError, TypeError):
+            rebuilt = None
+        if rebuilt is None or rebuilt.data != self.data:
             # data was edited by hand: a constructor call would rebuild a different filter
             return f"<{self.__class__.__name__} data={self.data!r}>"
         deleted_arg = f"DeletedItemFilter.{deleted}" if deleted is not None else "None"
         args = [f"deleted_item_filter={deleted_arg}"]
         if "ownedBy" in self.data:
-            args.append(f"owned_by={self.data['ownedBy']!r}")
+            args.append(f"owned_by={owned_by!r}")
         return f"{self.__class__.__name__}({', '.join(args)})"
 
     def __eq__(self, other):

@@ -63,6 +63,19 @@ class SearchFilterTest(unittest.TestCase):
         g.data["deletedItems"] = "SOMETIMES"
         self.assertEqual("<SearchFilter data={'deletedItems': 'SOMETIMES'}>", repr(g))
 
+    def test_repr_shows_data_the_constructor_cannot_rebuild(self):
+        for key, value in [
+            ("ownedBy", ""),
+            ("ownedBy", None),
+            ("ownedBy", 5),
+            ("deletedItems", None),
+            ("deletedItems", []),
+        ]:
+            with self.subTest(key=key, value=value):
+                f = SearchFilter(owned_by="user1a")
+                f.data[key] = value
+                self.assertEqual(f"<SearchFilter data={f.data!r}>", repr(f))
+
     def test_is_not_hashable(self):
         with self.assertRaises(TypeError):
             hash(SearchFilter())
