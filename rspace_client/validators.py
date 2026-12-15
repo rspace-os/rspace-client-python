@@ -1,4 +1,7 @@
 import datetime as dt
+import decimal
+import numbers
+import re
 from urllib.parse import urlparse
 
 
@@ -10,10 +13,30 @@ class AbsValidator:
         raise TypeError(f"Expected {value!r} to be {expected_type}")
 
 
+# The number text RSpace accepts in a number field (checked against the server):
+# optional sign, digits with an optional decimal point, optional exponent, or ""
+# for an empty field. It rejects nan, inf, "True", "1_000", "1,5" and surrounding spaces.
+_NUMBER_TEXT = re.compile(r"([+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)?", re.ASCII)
+
+
 class Number(AbsValidator):
+    """
+    Accepts a real number (int, float, Decimal, numpy numbers) or a string
+    holding one, as long as its text, which is what gets posted, is a number
+    the server accepts. Rejects bool, nan and infinity.
+    """
+
     def validate(self, value):
-        if not isinstance(value, (int, float)):
-            self.raise_type_error(value, "an int or float")
+        if isinstance(value, bool) or not isinstance(
+            value, (numbers.Real, decimal.Decimal, str)
+        ):
+            self.raise_type_error(value, "a finite number or a string holding one")
+        try:
+            text = str(value)
+        except ValueError:  # an int longer than Python will print
+            raise TypeError("Expected a number of at most 4300 digits") from None
+        if not _NUMBER_TEXT.fullmatch(text):
+            self.raise_type_error(value, "a finite number or a string holding one")
 
 
 class String(AbsValidator):

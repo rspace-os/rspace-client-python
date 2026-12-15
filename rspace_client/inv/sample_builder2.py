@@ -39,8 +39,12 @@ class AbsFieldBuilder:
                 elif f_def["type"].lower() == "radio":
                     toPost.append({"selectedOptions": [self._data[f]]})
                 elif f_def["type"].lower() == "time":
-                    t = self._data[f]
-                    toPost.append({"content": f"{t.hour}:{t.minute}"})
+                    toPost.append({"content": self._data[f].strftime("%H:%M")})
+                elif f_def["type"].lower() == "date":
+                    d = self._data[f]  # not strftime: it drops a year's leading zeros
+                    toPost.append(
+                        {"content": f"{d.year:04d}-{d.month:02d}-{d.day:02d}"}
+                    )
 
                 else:
                     toPost.append({"content": str(self._data[f])})
@@ -48,6 +52,13 @@ class AbsFieldBuilder:
                 toPost.append({})
 
         return toPost
+
+
+def _options(f_def):
+    """A radio or choice field's options: top-level in API 1.73, under "definition" from 1.74."""
+    if "options" in f_def:
+        return f_def["options"]
+    return (f_def.get("definition") or {}).get("options", [])
 
 
 class FieldBuilderGenerator:
@@ -109,21 +120,10 @@ class FieldBuilderGenerator:
             return v.String()
         elif t == "number":
             return v.Number()
-        ## the api varies between 1.73 and 1.74
         elif t == "radio":
-            options = []
-            if "options" in f_def:
-                options = f_def["options"]
-            elif "definition" in f_def:
-                options = f_def["definition"]["options"]
-            return v.OneOf(options)
+            return v.OneOf(_options(f_def))
         elif t == "choice":
-            options = []
-            if "options" in f_def:
-                options = f_def["options"]
-            elif "definition" in f_def:
-                options = f_def["definition"]["options"]
-            return v.AllOf(options)
+            return v.AllOf(_options(f_def))
         elif t == "date":
             return v.Date()
         elif t == "time":
@@ -141,8 +141,8 @@ class FieldBuilderGenerator:
         n = f_def["name"]
         t = f_def["type"]
         doc = basic_doc(n, t)
-        if t == "Radio" or t == "Choice":
-            return doc + f" Options: {', '.join(f_def['options'])}"
+        if t.lower() in ("radio", "choice"):
+            return doc + f" Options: {', '.join(_options(f_def))}"
         else:
             return doc
 
@@ -155,10 +155,16 @@ class FieldBuilderGenerator:
             self._data[sanitized_name] = value
 
         def getter(self):
-            return self._data[sanitized_name]
+            try:
+                return self._data[sanitized_name]
+            except KeyError:
+                raise AttributeError(sanitized_name) from None
 
         def deleter(self):
-            del self._data[sanitized_name]
+            try:
+                del self._data[sanitized_name]
+            except KeyError:
+                raise AttributeError(sanitized_name) from None
 
         return (getter, setter, deleter, self._get_doc_for_type(f_def, sanitized_name))
 
