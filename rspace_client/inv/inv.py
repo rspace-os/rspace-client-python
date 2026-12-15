@@ -2753,14 +2753,30 @@ class InventoryClient(ClientBase):
         Parameters
         ----------
         document_id : Union[str, int, dict]
-            The document id, globalId or a dict of the document
+            The document id, globalId or a dict of the document, as returned by
+            ELNClient.get_document or create_document
 
         Returns
         -------
         A List of List Of Materials
 
+        Raises
+        ------
+        ValueError
+            If document_id is not a document's: a field's (FD123) or another
+            record's global ID, or not an ID at all.
+        TypeError
+            If document_id is a dict with neither 'globalId' nor 'id'.
         """
-        doc_id = self._get_numeric_record_id(document_id)
+        if isinstance(document_id, dict):
+            from_dict = document_id.get("globalId") or document_id.get("id")
+            if from_dict is None:
+                raise TypeError(
+                    "Could not interpret dict as an ELN document: no 'globalId' or 'id'."
+                )
+            document_id = from_dict
+        # A field or other record's id gets a 404 or another document's lists.
+        doc_id = self._get_numeric_record_id(document_id, prefix="SD")
         return self.retrieve_api_results(f"/listOfMaterials/forDocument/{doc_id}")
 
     def get_list_of_materials_for_field(self, field_id: str | int):
