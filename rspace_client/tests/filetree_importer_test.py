@@ -8,7 +8,8 @@ from rspace_client.eln.filetree_importer import TreeImporter
 class RecordingClient:
     """Stands in for ELNClient: records what TreeImporter creates."""
 
-    def __init__(self):
+    def __init__(self, root):
+        self.root = root  # uploads are recorded relative to the imported tree
         self.next_id = 0
         self.folders = []
         self.documents = []
@@ -45,8 +46,7 @@ class TreeImporterTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = os.path.join(self.tmp.name, "data")
-        self.client = RecordingClient()
-        self.client.root = self.root
+        self.client = RecordingClient(self.root)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -57,7 +57,10 @@ class TreeImporterTest(unittest.TestCase):
         make_tree(
             self.root,
             [".h1", ".h2", ".h3", ".h4", "visible.txt"]
-            + [".hd1/x.txt", ".hd2/x.txt", ".hd3/x.txt", ".hd4/x.txt", "vd/y.txt"],
+            + [".hd1/x.txt", ".hd2/x.txt", ".hd3/x.txt", ".hd4/x.txt", "vd/y.txt"]
+            # Filtering inside a subfolder too. One of each kind, so these don't
+            # exercise the adjacent-entries bug; the top-level ones above do.
+            + ["vd/.h5", "vd/.hd5/z.txt"],
         )
         TreeImporter(self.client).import_tree(self.root)
         self.assertEqual(

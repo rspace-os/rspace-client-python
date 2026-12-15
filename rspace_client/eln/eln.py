@@ -917,7 +917,7 @@ class ELNClient(ClientBase):
     ) -> dict:
         """
         Imports a directory tree into RSpace, recreating the tree in RSpace,
-        uploading files and creatig documents with links to the files.
+        uploading files and creating documents with links to the files.
 
         Parameters
         ----------
@@ -927,7 +927,8 @@ class ELNClient(ClientBase):
             The id of the RSpace folder into which the top-level directory is created.
             If not specified will be created in Workspace top-level folder.
         ignore_hidden_folders : bool, optional
-            Whether hidden folders (names starting  with '.') - should be ignored.  The default is True.
+            Whether hidden files and folders (names starting with '.') should be
+            ignored, at every level of the tree. The default is True.
         halt_on_error : bool, optional
             Whether to halt the process in case of IO error reading files. The default is False.
 
