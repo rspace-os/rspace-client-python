@@ -556,8 +556,14 @@ class SearchFilter:
         return f"{str(self.data)}"
 
     def __repr__(self):
+        known = {"deletedItems", "ownedBy"}
         deleted = self.data.get("deletedItems")
-        deleted_arg = f"DeletedItemFilter.{deleted}" if deleted else "None"
+        if not known.issuperset(self.data) or (
+            deleted is not None and deleted not in DeletedItemFilter.__members__
+        ):
+            # data was edited by hand: a constructor call would rebuild a different filter
+            return f"<{self.__class__.__name__} data={self.data!r}>"
+        deleted_arg = f"DeletedItemFilter.{deleted}" if deleted is not None else "None"
         args = [f"deleted_item_filter={deleted_arg}"]
         if "ownedBy" in self.data:
             args.append(f"owned_by={self.data['ownedBy']!r}")
@@ -565,8 +571,11 @@ class SearchFilter:
 
     def __eq__(self, other):
         if not isinstance(other, self.__class__):
-            return False
+            return NotImplemented
         return self.data == other.data
+
+    # data is a mutable dict, so a filter must not be a set member or dict key.
+    __hash__ = None  # type: ignore[assignment]
 
 
 class ResultType(Enum):

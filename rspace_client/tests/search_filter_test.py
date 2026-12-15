@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from rspace_client.inv.inv import DeletedItemFilter, SearchFilter
 
@@ -13,6 +14,14 @@ class SearchFilterTest(unittest.TestCase):
             SearchFilter(deleted_item_filter=None),
             SearchFilter(deleted_item_filter=None),
         )
+
+    def test_an_empty_owner_is_the_same_as_no_owner(self):
+        self.assertEqual(SearchFilter(), SearchFilter(owned_by=""))
+
+    def test_other_types_get_to_compare(self):
+        # Returning NotImplemented, not False, lets the other operand decide.
+        self.assertTrue(SearchFilter() == mock.ANY)
+        self.assertFalse(SearchFilter() == {"deletedItems": "EXCLUDE"})
 
     def test_different_filters_are_not_equal(self):
         self.assertNotEqual(
@@ -42,6 +51,21 @@ class SearchFilterTest(unittest.TestCase):
             "SearchFilter(deleted_item_filter=None)",
             repr(SearchFilter(deleted_item_filter=None)),
         )
+
+    def test_repr_shows_hand_edited_data_rather_than_a_wrong_constructor_call(self):
+        f = SearchFilter(owned_by="user1a")
+        f.data["extra"] = 1
+        self.assertEqual(
+            "<SearchFilter data={'deletedItems': 'EXCLUDE', 'ownedBy': 'user1a', 'extra': 1}>",
+            repr(f),
+        )
+        g = SearchFilter()
+        g.data["deletedItems"] = "SOMETIMES"
+        self.assertEqual("<SearchFilter data={'deletedItems': 'SOMETIMES'}>", repr(g))
+
+    def test_is_not_hashable(self):
+        with self.assertRaises(TypeError):
+            hash(SearchFilter())
 
     def test_repr_round_trips(self):
         for f in [
