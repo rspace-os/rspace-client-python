@@ -75,6 +75,16 @@ All notable changes to this project will be documented in this file
   docstring allows. It now raises `ValueError` for another record's id, such as a field
   (`FD123`, or a field dict), instead of asking the server for a document with that number,
   and `TypeError` for a dict with neither `globalId` nor `id`.
+- Fixed `import_tree`'s `path2Id` keying documents by name, which the docstring's "mappings
+  of files and folders" never meant. A document named like the folder being imported
+  (`import_tree("data")` with `data/data.txt`) replaced that folder's entry, so later files
+  were sent to a document and the server refused them with a 401. Files with the same name
+  in different folders, and subfolder summaries made at the same time, kept only one entry.
+  Documents are now keyed by the path of the file they link (`data/sub/x.txt`), and summary
+  documents by their folder's path joined with their name.
+
+  Potentially breaking: code that looks up a document in `path2Id` by its name needs its
+  file path instead.
 
 - Moved `pyproject.toml` to the standard PEP 621 `[project]` table, built
   with Poetry 2.3 or later. Python 3.14 is now tested and listed as supported.

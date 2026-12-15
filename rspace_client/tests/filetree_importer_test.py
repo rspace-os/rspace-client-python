@@ -1,7 +1,9 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
+from rspace_client.eln.dcs import DocumentCreationStrategy as DCS
 from rspace_client.eln.filetree_importer import TreeImporter
 
 
@@ -13,6 +15,7 @@ class RecordingClient:
         self.next_id = 0
         self.folders = []
         self.documents = []
+        self.document_parents = []
         self.uploads = []
 
     def _new_id(self):
@@ -26,6 +29,7 @@ class RecordingClient:
 
     def create_document(self, name, parent_folder_id=None, fields=None):
         self.documents.append(name)
+        self.document_parents.append(parent_folder_id)
         i = self._new_id()
         return {"id": i, "globalId": f"SD{i}"}
 
@@ -84,3 +88,75 @@ class TreeImporterTest(unittest.TestCase):
         self.assertEqual("OK", result["status"])
         self.assertEqual(["data", "foo", "sub"], sorted(self.client.folders))
         self.assertEqual(["foo", "y"], sorted(self.client.documents))
+
+
+_real_walk = os.walk
+
+
+def walk_listing(first):
+    """os.walk with each folder's files in a fixed order, `first` first."""
+
+    def walk(top, *args, **kwargs):
+        for dir_name, subdirs, files in _real_walk(top, *args, **kwargs):
+            subdirs.sort()
+            files.sort(key=lambda f: (f != first, f))
+            yield dir_name, subdirs, files
+
+    # Replaces os.walk process-wide (filetree_importer.os is the os module).
+    return mock.patch.object(os, "walk", walk)
+
+
+class Path2IdTest(unittest.TestCase):
+    """path2Id maps local folder and file paths to RSpace global IDs."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.join(self.tmp.name, "data")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def import_tree(self, data_dir, **kwargs):
+        self.client = RecordingClient(data_dir)
+        result = TreeImporter(self.client).import_tree(data_dir, **kwargs)
+        self.assertEqual("OK", result["status"])
+        return result["path2Id"]
+
+    def test_documents_are_keyed_by_file_path(self):
+        make_tree(self.root, ["a.txt", "sub/b.txt"])
+        path2Id = self.import_tree(self.root)
+        self.assertEqual(
+            {
+                self.root,
+                os.path.join(self.root, "sub"),
+                os.path.join(self.root, "a.txt"),
+                os.path.join(self.root, "sub", "b.txt"),
+            },
+            set(path2Id),
+        )
+        self.assertTrue(path2Id[self.root].startswith("FL"))
+        self.assertTrue(path2Id[os.path.join(self.root, "a.txt")].startswith("SD"))
+
+    def test_same_file_name_in_two_folders_keeps_both_entries(self):
+        make_tree(self.root, ["a/x.txt", "b/x.txt"])
+        path2Id = self.import_tree(self.root)
+        self.assertIn(os.path.join(self.root, "a", "x.txt"), path2Id)
+        self.assertIn(os.path.join(self.root, "b", "x.txt"), path2Id)
+
+    def test_a_file_named_like_a_relative_data_dir_goes_in_the_folder(self):
+        # import_tree("data") with data/data.txt listed first: the document "data"
+        # replaced the root folder's entry, so later files were created inside it.
+        make_tree(self.root, ["data.txt", "b.txt", "c.txt"])
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.tmp.name)
+        with walk_listing(first="data.txt"):
+            path2Id = self.import_tree("data")
+        self.assertTrue(path2Id["data"].startswith("FL"))
+        self.assertEqual([path2Id["data"]] * 3, self.client.document_parents)
+
+    def test_each_subfolder_summary_has_its_own_entry(self):
+        # Summary names come from the upload time, so two can be the same.
+        make_tree(self.root, ["s1/x.txt", "s2/y.txt"])
+        path2Id = self.import_tree(self.root, doc_creation=DCS.DOC_PER_SUBFOLDER)
+        summaries = [k for k, v in path2Id.items() if v.startswith("SD")]
+        self.assertEqual(2, len(summaries))

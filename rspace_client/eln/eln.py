@@ -935,8 +935,11 @@ class ELNClient(ClientBase):
         Returns
         -------
         dict
-            An indication of success/failure, and mappings of files and folders to
-            RSpace Ids.
+            "status" ("OK", "FAILED" or "HALTED_ON_ERROR"), and "path2Id", which
+            maps local paths, as joined from data_dir, to RSpace global IDs:
+            each folder by its path, each document by the path of the file it
+            links, and each summary document by its folder's path joined with the
+            summary's name. Summary keys look like paths but are not on disk.
 
         """
         tree_import = importer.TreeImporter(self)

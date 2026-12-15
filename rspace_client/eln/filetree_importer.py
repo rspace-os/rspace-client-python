@@ -23,13 +23,14 @@ class TreeImporter:
     def __init__(self, eln_client):
         self.cli = eln_client
 
-    def _create_file_linking_doc(self, content, parent_folder_id, name, path2Id):
+    def _create_file_linking_doc(self, content, parent_folder_id, name, path2Id, path):
         rs_doc = self.cli.create_document(
             name,
             parent_folder_id=parent_folder_id,
             fields=[{"content": content}],
         )
-        path2Id[name] = rs_doc["globalId"]
+        # Keyed by path, not name: a name can repeat, or match a folder's key.
+        path2Id[path] = rs_doc["globalId"]
 
     def _generate_summary_content(self, rs_files: list) -> str:
         s = "<table><tr><th>Original file name</th><th>RSpace file</th></tr>"
@@ -107,7 +108,11 @@ class TreeImporter:
                     parent_folder_id = path2Id[dirName]
                     content_string = f"<fileId={rs_file['id']}>"
                     self._create_file_linking_doc(
-                        content_string, parent_folder_id, doc_name, path2Id
+                        content_string,
+                        parent_folder_id,
+                        doc_name,
+                        path2Id,
+                        os.path.join(dirName, f),
                     )
             if (doc_creation == DCS.DOC_PER_SUBFOLDER) and (
                 len(rs_files_in_subdir) > 0
@@ -116,11 +121,21 @@ class TreeImporter:
                 content = self._generate_summary_content(rs_files_in_subdir)
                 summary_name = f"Summary-doc{rs_files_in_subdir[0][1]['created']}"
                 self._create_file_linking_doc(
-                    content, parent_folder_id, summary_name, path2Id
+                    content,
+                    parent_folder_id,
+                    summary_name,
+                    path2Id,
+                    os.path.join(dirName, summary_name),
                 )
         if (doc_creation == DCS.SUMMARY_DOC) and (len(all_rs_files) > 0):
             content = self._generate_summary_content(all_rs_files)
             summary_name = f"Summary-doc{all_rs_files[0][1]['created']}"
-            self._create_file_linking_doc(content, folder["id"], summary_name, path2Id)
+            self._create_file_linking_doc(
+                content,
+                folder["id"],
+                summary_name,
+                path2Id,
+                os.path.join(data_dir, summary_name),
+            )
         result["status"] = "OK"
         return result
