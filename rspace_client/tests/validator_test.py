@@ -64,6 +64,8 @@ class ValidatorTest(unittest.TestCase):
         dtime = dt.datetime(2011, 1, 22, 2, 30)
         validator.validate(dtime)
         validator.validate(dt.time(11, 30))
+        with self.assertRaisesRegex(TypeError, "a datetime or time"):
+            validator.validate(dt.date(2011, 1, 22))
 
     def test_validate_uri(self):
         validator = v.URL()

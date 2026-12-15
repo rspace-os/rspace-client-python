@@ -2,6 +2,7 @@ import datetime as dt
 import decimal
 import numbers
 import re
+import sys
 from urllib.parse import urlparse
 
 
@@ -36,7 +37,8 @@ class Number(AbsValidator):
         try:
             text = str(value)
         except ValueError:  # an int longer than Python will print
-            raise TypeError("Expected a number of at most 4300 digits") from None
+            limit = sys.get_int_max_str_digits()
+            raise TypeError(f"Expected a number of at most {limit} digits") from None
         if not _NUMBER_TEXT.fullmatch(text):
             self.raise_type_error(value, "a finite number or a string holding one")
 
@@ -56,7 +58,7 @@ class Date(AbsValidator):
 class Time(AbsValidator):
     def validate(self, value):
         if not isinstance(value, dt.datetime) and not isinstance(value, dt.time):
-            self.raise_type_error(value, "a datetime or date")
+            self.raise_type_error(value, "a datetime or time")
 
 
 class URL(AbsValidator):

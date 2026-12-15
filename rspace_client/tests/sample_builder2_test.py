@@ -2,6 +2,7 @@ import datetime as dt
 import decimal
 import fractions
 import numbers
+import sys
 import unittest
 
 from rspace_client.inv.sample_builder2 import FieldBuilderGenerator
@@ -109,9 +110,14 @@ class NumberFieldServerFormatTest(unittest.TestCase):
         self.sample.ph = RegisteredInt()
         self.assertEqual({"content": "3"}, self.sample.to_field_post()[0])
 
+    @unittest.skipUnless(
+        hasattr(sys, "set_int_max_str_digits"), "no limit before Python 3.10.7"
+    )
     def test_rejects_an_int_too_long_to_print(self):
-        with self.assertRaises(TypeError):
-            self.sample.ph = 10**5000
+        self.addCleanup(sys.set_int_max_str_digits, sys.get_int_max_str_digits())
+        sys.set_int_max_str_digits(640)
+        with self.assertRaisesRegex(TypeError, "at most 640 digits"):
+            self.sample.ph = 10**700
 
 
 class UnsetFieldTest(unittest.TestCase):
