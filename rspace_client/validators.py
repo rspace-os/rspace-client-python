@@ -20,6 +20,12 @@ class AbsValidator:
 # The point and its digits are one group: "\d+\.?\d*" splits a digit run many ways
 # and backtracks quadratically on long malformed text.
 _NUMBER_TEXT = re.compile(r"([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?)?", re.ASCII)
+# The server parses number text with commons-lang's NumberUtils.isCreatable,
+# which reads a leading 0 followed by a digit, with no ".", as octal: then only
+# the digits 0-7 may follow, so "09", "0128" and "07e2" are refused while "007",
+# "0127", "09.5" and "0e1" are not (checked on the dev stack).
+_READ_AS_OCTAL = re.compile(r"[+-]?0\d[^.]*", re.ASCII)
+_OCTAL = re.compile(r"[+-]?0[0-7]*", re.ASCII)
 
 
 class Number(AbsValidator):
@@ -41,6 +47,12 @@ class Number(AbsValidator):
             raise TypeError(f"Expected a number of at most {limit} digits") from None
         if not _NUMBER_TEXT.fullmatch(text):
             self.raise_type_error(value, "a finite number or a string holding one")
+        if _READ_AS_OCTAL.fullmatch(text) and not _OCTAL.fullmatch(text):
+            self.raise_type_error(
+                value,
+                "a number the server accepts: a leading 0 followed by a digit is "
+                "read as octal, so only 0-7 may follow (add a '.' or drop the 0)",
+            )
 
 
 class String(AbsValidator):

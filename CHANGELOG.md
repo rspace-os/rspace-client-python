@@ -101,8 +101,9 @@ All notable changes to this project will be documented in this file
     take an `int`, `float`, `Decimal`, numpy number, or a string holding a number such
     as `"4.7"`, and post its text unchanged. **Behaviour change:** a value the server
     refuses when the sample is posted now raises `TypeError` when set: `True` or
-    `False`, `nan`, infinity, and strings such as `"1_000"`, `"1,5"`, `" 4.7 "` or
-    `"４.７"` (only ASCII digits).
+    `False`, `nan`, infinity, strings such as `"1_000"`, `"1,5"`, `" 4.7 "` or
+    `"４.７"` (only ASCII digits), and a leading 0 the server reads as octal but that
+    is not, such as `"09"`, `"0128"` or `"07e2"` (`"007"` and `"09.5"` still work).
   - Time fields post `HH:mm`. They posted `9:5` for 09:05, which the server refuses.
   - Date fields set to a `datetime` post `yyyy-MM-dd`. They posted the time as well,
     which the server refuses.

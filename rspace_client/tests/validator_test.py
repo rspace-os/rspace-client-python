@@ -29,6 +29,33 @@ class ValidatorTest(unittest.TestCase):
         self.assertRaises(TypeError, validator.validate, "Hello")
         self.assertRaises(TypeError, validator.validate, dict())
 
+    def test_number_text_with_a_leading_zero_follows_the_servers_octal_rule(self):
+        # The server reads a leading 0 followed by a digit, with no ".", as
+        # octal. Every value here was posted to a number field on the dev stack.
+        refused = ["08", "09", "0128", "-09", "+09", "09e2", "07e2", "0127e1"]
+        accepted = [
+            "0",
+            "00",
+            "007",
+            "0127",
+            "-07",
+            "-0127",
+            "09.5",
+            "00.0",
+            "007.0",
+            "0e1",
+            "0.5",
+            ".5",
+        ]
+        for text in refused:
+            with self.subTest(text=text):
+                self.assertRaisesRegex(
+                    TypeError, "read as octal", v.Number().validate, text
+                )
+        for text in accepted:
+            with self.subTest(text=text):
+                v.Number().validate(text)
+
     def test_long_malformed_number_text_is_rejected_quickly(self):
         # Backtracking that grows with the square of the length took seconds here.
         start = time.perf_counter()
