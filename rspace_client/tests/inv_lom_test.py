@@ -24,10 +24,12 @@ class LomApiTest(base.BaseApiTest):
 
     def test_create_lom(self):
         doc = self.elnapi.create_document("with_lom")
-        field_id = doc["fields"][0]["id"]
+        field = doc["fields"][0]
+        field_id = field["id"]
         item_to_add = self.invapi.create_sample("s1")
+        # The field dict: this used to be posted as is and refused with a 400.
         lom = self.invapi.create_list_of_materials(
-            field_id,
+            field,
             "lom1",
             item_to_add,
             item_to_add["subSamples"][0],
@@ -41,6 +43,8 @@ class LomApiTest(base.BaseApiTest):
         self.assertEqual(created_id, lom_for_doc[0]["id"])
 
         lom_for_field = self.invapi.get_list_of_materials_for_field(field_id)
+        self.assertEqual(created_id, lom_for_field[0]["id"])
+        lom_for_field = self.invapi.get_list_of_materials_for_field(field["globalId"])
         self.assertEqual(created_id, lom_for_field[0]["id"])
 
         lom_by_id = self.invapi.get_list_of_materials(lom["id"])
