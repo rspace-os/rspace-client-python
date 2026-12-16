@@ -556,15 +556,30 @@ class SearchFilter:
         return f"{str(self.data)}"
 
     def __repr__(self):
-        return f"{self.__class__.__name__}({self.data['deletedItems']!r}, '{self.data['ownedBy']!r}')"
+        deleted = self.data.get("deletedItems")
+        owned_by = self.data.get("ownedBy")
+        try:
+            deleted_filter = DeletedItemFilter[deleted] if deleted is not None else None
+            rebuilt = SearchFilter(deleted_filter, owned_by)
+        except Exception:  # only chooses the format: repr() must not raise
+            rebuilt = None
+        if rebuilt is None or rebuilt.data != self.data:
+            # The constructor wouldn't rebuild this data (edited by hand, or a filter
+            # that isn't a DeletedItemFilter), so show the data itself.
+            return f"<{self.__class__.__name__} data={self.data!r}>"
+        deleted_arg = f"DeletedItemFilter.{deleted}" if deleted is not None else "None"
+        args = [f"deleted_item_filter={deleted_arg}"]
+        if "ownedBy" in self.data:
+            args.append(f"owned_by={owned_by!r}")
+        return f"{self.__class__.__name__}({', '.join(args)})"
 
     def __eq__(self, other):
         if not isinstance(other, self.__class__):
-            return False
-        return (
-            self.deleted_item_filter == other.deleted_item_filter
-            and self.data["ownedBy"] == other.data["ownedBy"]
-        )
+            return NotImplemented
+        return self.data == other.data
+
+    # data is a mutable dict, so a filter must not be a set member or dict key.
+    __hash__ = None  # type: ignore[assignment]
 
 
 class ResultType(Enum):
