@@ -19,17 +19,29 @@ def assert_is_readable_dir(data_dir):
         raise ValueError(f"{data_dir} is not a directory")
 
 
+def _strip_trailing_separator(path, pathmod=os.path):
+    """
+    "data/" -> "data". A root keeps its separator: "C:\\" -> "C:" would mean the
+    current directory on drive C. Only the separator goes: normpath would rewrite
+    "link/../x" without following the link, and import a different directory.
+    """
+    drive, rest = pathmod.splitdrive(path)
+    stripped = rest.rstrip(pathmod.sep + (pathmod.altsep or ""))
+    return drive + (stripped or rest[:1])
+
+
 class TreeImporter:
     def __init__(self, eln_client):
         self.cli = eln_client
 
-    def _create_file_linking_doc(self, content, parent_folder_id, name, path2Id):
+    def _create_file_linking_doc(self, content, parent_folder_id, name, path2Id, path):
         rs_doc = self.cli.create_document(
             name,
             parent_folder_id=parent_folder_id,
             fields=[{"content": content}],
         )
-        path2Id[name] = rs_doc["globalId"]
+        # Keyed by path, not name: a name can repeat, or match a folder's key.
+        path2Id[path] = rs_doc["globalId"]
 
     def _generate_summary_content(self, rs_files: list) -> str:
         s = "<table><tr><th>Original file name</th><th>RSpace file</th></tr>"
@@ -56,6 +68,8 @@ class TreeImporter:
             names[:] = [n for n in names if not n.startswith(".")]
 
         assert_is_readable_dir(data_dir)
+        # "data/" named the folder "" and keyed it unlike its children.
+        data_dir = _strip_trailing_separator(data_dir)
         path2Id: dict[str, str] = {}
 
         # maintain mapping of local directory paths to RSpace folder Ids
@@ -64,9 +78,13 @@ class TreeImporter:
         result["path2Id"] = path2Id
         ## replace any forward slashes (e.g in windows path names)
 
-        folder = self.cli.create_folder(
-            _sanitize(os.path.basename(data_dir)), parent_folder_id
-        )
+        name = os.path.basename(data_dir)
+        if name in ("", os.curdir, os.pardir):
+            # ".", "./" and "..": use the directory's real name. Not for every path,
+            # or a symlinked directory would be named after its target.
+            # A filesystem root has no name: use the path as given.
+            name = os.path.basename(os.path.realpath(data_dir)) or data_dir
+        folder = self.cli.create_folder(_sanitize(name), parent_folder_id)
         path2Id[data_dir] = folder["globalId"]
         all_rs_files = []
         create_subfolders = doc_creation in (DCS.DOC_PER_FILE, DCS.DOC_PER_SUBFOLDER)
@@ -107,7 +125,11 @@ class TreeImporter:
                     parent_folder_id = path2Id[dirName]
                     content_string = f"<fileId={rs_file['id']}>"
                     self._create_file_linking_doc(
-                        content_string, parent_folder_id, doc_name, path2Id
+                        content_string,
+                        parent_folder_id,
+                        doc_name,
+                        path2Id,
+                        os.path.join(dirName, f),
                     )
             if (doc_creation == DCS.DOC_PER_SUBFOLDER) and (
                 len(rs_files_in_subdir) > 0
@@ -116,11 +138,21 @@ class TreeImporter:
                 content = self._generate_summary_content(rs_files_in_subdir)
                 summary_name = f"Summary-doc{rs_files_in_subdir[0][1]['created']}"
                 self._create_file_linking_doc(
-                    content, parent_folder_id, summary_name, path2Id
+                    content,
+                    parent_folder_id,
+                    summary_name,
+                    path2Id,
+                    os.path.join(dirName, summary_name),
                 )
         if (doc_creation == DCS.SUMMARY_DOC) and (len(all_rs_files) > 0):
             content = self._generate_summary_content(all_rs_files)
             summary_name = f"Summary-doc{all_rs_files[0][1]['created']}"
-            self._create_file_linking_doc(content, folder["id"], summary_name, path2Id)
+            self._create_file_linking_doc(
+                content,
+                folder["id"],
+                summary_name,
+                path2Id,
+                os.path.join(data_dir, summary_name),
+            )
         result["status"] = "OK"
         return result
