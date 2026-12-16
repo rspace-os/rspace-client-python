@@ -1,4 +1,8 @@
 import datetime as dt
+import decimal
+import numbers
+import re
+import sys
 from urllib.parse import urlparse
 
 
@@ -10,10 +14,45 @@ class AbsValidator:
         raise TypeError(f"Expected {value!r} to be {expected_type}")
 
 
+# The number text RSpace accepts in a number field (checked against the server):
+# optional sign, digits with an optional decimal point, optional exponent, or ""
+# for an empty field. It rejects nan, inf, "True", "1_000", "1,5" and surrounding spaces.
+# The point and its digits are one group: "\d+\.?\d*" splits a digit run many ways
+# and backtracks quadratically on long malformed text.
+_NUMBER_TEXT = re.compile(r"([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?)?", re.ASCII)
+# The server parses number text with commons-lang's NumberUtils.isCreatable,
+# which reads a leading 0 followed by a digit, with no ".", as octal: then only
+# the digits 0-7 may follow, so "09", "0128" and "07e2" are refused while "007",
+# "0127", "09.5" and "0e1" are not (checked on the dev stack).
+_READ_AS_OCTAL = re.compile(r"[+-]?0\d[^.]*", re.ASCII)
+_OCTAL = re.compile(r"[+-]?0[0-7]*", re.ASCII)
+
+
 class Number(AbsValidator):
+    """
+    Accepts a real number (int, float, Decimal, numpy numbers) or a string
+    holding one, as long as its text, which is what gets posted, is a number
+    the server accepts. Rejects bool, nan and infinity.
+    """
+
     def validate(self, value):
-        if not isinstance(value, (int, float)):
-            self.raise_type_error(value, "an int or float")
+        if isinstance(value, bool) or not isinstance(
+            value, (numbers.Real, decimal.Decimal, str)
+        ):
+            self.raise_type_error(value, "a finite number or a string holding one")
+        try:
+            text = str(value)
+        except ValueError:  # an int longer than Python will print
+            limit = sys.get_int_max_str_digits()
+            raise TypeError(f"Expected a number of at most {limit} digits") from None
+        if not _NUMBER_TEXT.fullmatch(text):
+            self.raise_type_error(value, "a finite number or a string holding one")
+        if _READ_AS_OCTAL.fullmatch(text) and not _OCTAL.fullmatch(text):
+            self.raise_type_error(
+                value,
+                "a number the server accepts: a leading 0 followed by a digit is "
+                "read as octal, so only 0-7 may follow (add a '.' or drop the 0)",
+            )
 
 
 class String(AbsValidator):
@@ -31,7 +70,7 @@ class Date(AbsValidator):
 class Time(AbsValidator):
     def validate(self, value):
         if not isinstance(value, dt.datetime) and not isinstance(value, dt.time):
-            self.raise_type_error(value, "a datetime or date")
+            self.raise_type_error(value, "a datetime or time")
 
 
 class URL(AbsValidator):
