@@ -2717,7 +2717,7 @@ class InventoryClient(ClientBase):
 
     def create_list_of_materials(
         self,
-        eln_field_id: int,
+        eln_field_id: str | int | dict,
         name: str,
         *materials: str | dict,
         description: str = None,
@@ -2727,22 +2727,31 @@ class InventoryClient(ClientBase):
 
         Parameters
         ----------
-        eln_field_id : int
-            The ID of the field
+        eln_field_id : Union[str, int, dict]
+            The field id, globalId or a dict of the field, as in the "fields"
+            of ELNClient.get_document or create_document.
+            A plain number is taken as a field's id and can't be checked: if it
+            is a document's number, the field with that number is used instead.
+            Pass FD123 or the field dict to have it checked.
         name : str
             A label for the LoM
         *materials : Union[str, dict]
             One or more globalIds or objects representing samples, subsamples or containers
         description : str, optional
-            DESC. The default is None.
-         : TYPE
-            A decription of the purpose or the LoM
+            A description of the purpose of the LoM. The default is None.
 
         Returns
         -------
         dict
             The newly created ListOfMaterials.
 
+        Raises
+        ------
+        ValueError
+            If eln_field_id is not a field's: a document's (SD123) or another
+            record's global ID, or not an ID at all.
+        TypeError
+            If eln_field_id is a dict with neither 'globalId' nor 'id'.
         """
         id_list = [Id(item) for item in materials]
         material_records = [
@@ -2752,7 +2761,7 @@ class InventoryClient(ClientBase):
 
         to_post = {
             "name": name,
-            "elnFieldId": eln_field_id,
+            "elnFieldId": self._eln_record_id(eln_field_id, "FD", "field"),
             "materials": material_records,
         }
         if description is not None:
@@ -2769,7 +2778,10 @@ class InventoryClient(ClientBase):
         ----------
         document_id : Union[str, int, dict]
             The document id, globalId or a dict of the document, as returned by
-            ELNClient.get_document or create_document
+            ELNClient.get_document or create_document.
+            A plain number is taken as a document's id and can't be checked: if
+            it is a field's number, the document with that number is used
+            instead. Pass SD123 or the document dict to have it checked.
 
         Returns
         -------
@@ -2783,32 +2795,57 @@ class InventoryClient(ClientBase):
         TypeError
             If document_id is a dict with neither 'globalId' nor 'id'.
         """
-        if isinstance(document_id, dict):
-            from_dict = document_id.get("globalId") or document_id.get("id")
-            if from_dict is None:
-                raise TypeError(
-                    "Could not interpret dict as an ELN document: no 'globalId' or 'id'."
-                )
-            document_id = from_dict
-        # A field or other record's id gets a 404 or another document's lists.
-        doc_id = self._get_numeric_record_id(document_id, prefix="SD")
+        doc_id = self._eln_record_id(document_id, "SD", "document")
         return self.retrieve_api_results(f"/listOfMaterials/forDocument/{doc_id}")
 
-    def get_list_of_materials_for_field(self, field_id: str | int):
+    def get_list_of_materials_for_field(self, field_id: str | int | dict):
         """
-        Gets all lists of materials belongong to an ELN document field
+        Gets all lists of materials belonging to an ELN document field
 
         Parameters
         ----------
-        field_id : Union[str, int]
+        field_id : Union[str, int, dict]
+            The field id, globalId or a dict of the field, as in the "fields"
+            of ELNClient.get_document or create_document.
+            A plain number is taken as a field's id and can't be checked: if it
+            is a document's number, the field with that number is used instead.
+            Pass FD123 or the field dict to have it checked.
 
         Returns
         -------
         A List of List Of Materials
 
+        Raises
+        ------
+        ValueError
+            If field_id is not a field's: a document's (SD123) or another
+            record's global ID, or not an ID at all.
+        TypeError
+            If field_id is a dict with neither 'globalId' nor 'id'.
         """
-        doc_id = self._get_numeric_record_id(field_id)
-        return self.retrieve_api_results(f"/listOfMaterials/forField/{doc_id}")
+        field_num = self._eln_record_id(field_id, "FD", "field")
+        return self.retrieve_api_results(f"/listOfMaterials/forField/{field_num}")
+
+    def _eln_record_id(self, record: str | int | dict, prefix: str, kind: str) -> int:
+        """
+        The numeric id of an ELN record given as an id, a global ID or its dict.
+        Another record type's global ID raises ValueError instead of being sent:
+        the server would treat its number as this type's (fields and documents
+        are numbered separately), and answer with another record's data or a 404.
+        """
+        if isinstance(record, dict):
+            from_dict = record.get("globalId") or record.get("id")
+            if from_dict is None:
+                raise TypeError(
+                    f"Could not interpret dict as an ELN {kind}: no 'globalId' or 'id'."
+                )
+            record = from_dict
+        try:
+            return self._get_numeric_record_id(record, prefix=prefix)
+        except ValueError:
+            raise ValueError(
+                f"{record} is not an ELN {kind} ID (expected {prefix}123 or 123)"
+            ) from None
 
     def get_list_of_materials(self, lom_id: int) -> dict:
         """

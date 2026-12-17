@@ -75,6 +75,13 @@ All notable changes to this project will be documented in this file
   docstring allows. It now raises `ValueError` for another record's id, such as a field
   (`FD123`, or a field dict), instead of asking the server for a document with that number,
   and `TypeError` for a dict with neither `globalId` nor `id`.
+- Fixed `InventoryClient.get_list_of_materials_for_field` ignoring a global ID's prefix:
+  `SD123` or `GL123` was sent as field 123, so it returned that field's lists with no error,
+  or a 404 if there was no such field. It now raises `ValueError` for anything but a field's
+  id (`FD123` or a plain number), accepts the field as a dict (from a document's `fields`),
+  and raises `TypeError` for a dict with neither `globalId` nor `id`.
+  `create_list_of_materials` takes the field the same ways; it used to send `FD123` or a dict
+  as is, which the server refused with a 400.
 - Fixed `import_tree`'s `path2Id` keying documents by name, which the docstring's "mappings
   of files and folders" never meant. A document named like the folder being imported
   (`import_tree("data")` with `data/data.txt`) replaced that folder's entry, so later files
