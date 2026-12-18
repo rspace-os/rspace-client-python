@@ -22,7 +22,7 @@ import io
 
 import rspace_client
 
-inv_api = rspace_client.utils.createInventoryClient()
+inv_api = rspace_client.utils.create_inventory_client()
 
 
 def csv_stream(content: str) -> io.BytesIO:

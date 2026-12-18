@@ -174,13 +174,13 @@ In the above example, the 'documents' variable is a dictionary that can easily b
 print(document['name'], document['id'], document['lastModified'])
 ```
 
-To run the example scripts in the examples folder, cd to that folder, then run
+To run the example scripts in the examples folder, set `RSPACE_URL` and `RSPACE_API_KEY` as above, cd to that folder, then run
 
 ```bash
-python3 ExampleScript.py $RSPACE_URL $RSPACE_API_KEY
+python3 ExampleScript.py
 ```
 
-replacing ExampleScript.py with the name of the script you want to run.
+replacing ExampleScript.py with the name of the script you want to run. The scripts get a client from `rspace_client.utils.create_eln_client()` or `create_inventory_client()`, which read those two environment variables. You can also pass them as arguments: `create_eln_client(server, api_key)`.
 
 
 ### Iterating over pages of results

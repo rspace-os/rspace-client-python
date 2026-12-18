@@ -4,8 +4,8 @@ import os
 
 import rspace_client
 
-# Parse command line parameters
-client = rspace_client.utils.createELNClient()
+# Reads RSPACE_URL and RSPACE_API_KEY from the environment
+client = rspace_client.utils.create_eln_client()
 
 # Creating a new Basic document in Api Inbox folder
 new_document = client.create_document(

@@ -381,10 +381,10 @@ class Container:
         return False
 
     def accept_subsamples(self) -> bool:
-        return self.data["canStoreSamples"]
+        return self.data["canStoreSamples"] is True
 
     def accept_containers(self) -> bool:
-        return self.data["canStoreContainers"]
+        return self.data["canStoreContainers"] is True
 
     def capacity(self) -> int:
         raise NotImplementedError

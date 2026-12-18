@@ -158,6 +158,10 @@ newer RSpace server than 2.7.4 did.
   which `Container.of` never returns, `capacity()` now raises
   `NotImplementedError`.
 
+- `Container.accept_subsamples()` and `accept_containers()` always return a
+  `bool`. A `null` `canStoreSamples` or `canStoreContainers` flag now gives
+  `False` instead of `None`.
+
 - Fixed `Sample.wherep()` returning a `set` instead of the documented `list`.
 
   Potentially breaking: code that calls `.add()` on the result, uses set
@@ -182,18 +186,40 @@ newer RSpace server than 2.7.4 did.
   running job with no `percentComplete`, no longer crashes the export.
 
 - Added a CI lint job that runs `ruff check`, `ruff format --check` and
-  `mypy`. Unit tests in CI now report coverage and fail below 70%.
+  `mypy`. Unit tests in CI now report coverage and fail below 70%. ruff also
+  checks `tools/`, where the Galaxy files keep Galaxy's 120-character lines.
 
 - Pushing a `v*` tag now builds the package and publishes it to PyPI from a
   GitHub Actions workflow that uses Trusted Publishing. The workflow refuses a
   tag that is not on `main` and runs the lint checks and unit tests first.
   `release.sh` bumps the version with `poetry version`, no longer publishes,
   and only runs on `main` when it is level with `origin/main`.
+  The release workflow's actions are pinned to commit SHAs, which Dependabot
+  keeps up to date.
 
 - Added Dependabot for pip and GitHub Actions updates. The pre-commit hooks
   run the ruff and mypy pinned in `pyproject.toml`, so they always match CI.
 
 ## 2.7.4 2026-08-26
+
+- Added `create_eln_client()` and `create_inventory_client()`, exported from
+  `rspace_client`. They take `server` and `api_key` arguments, fall back to
+  the `RSPACE_URL` and `RSPACE_API_KEY` environment variables, and pass any
+  other keyword arguments (such as `timeout`) to the client. The example
+  scripts now use them and read their connection details from those
+  variables instead of the command line. This also fixes
+  `examples/tree_upload.py`, which failed at startup because it called
+  `rspace_client.Client`, a name the package no longer exports. It no longer
+  takes the server and API key as positional arguments.
+  `examples/download_attachments.py` caught `rspace_client.Client.ApiError`
+  for the same reason, and now catches `rspace_client.ApiError`.
+
+  Deprecated: `createELNClient()` and `createInventoryClient()`, which parse
+  `sys.argv`, now emit a `DeprecationWarning` and will be removed in 3.0.
+
+- Fixed `notebook_sync` raising `UnboundLocalError` when the notebook name
+  could not be calculated. A bare `except:` around the lookup compared the
+  name with `None` instead of assigning it.
 
 - Gallery upload routing and section-mismatch handling (PR #56): clearer
   `GallerySectionMismatch` exception, optional `on_mismatch="reroute"`

@@ -6,7 +6,7 @@ Creates an Instrument Template, and an Instrument based on it.
 import rspace_client
 from rspace_client.inv import sample_builder2, template_builder
 
-inv_api = rspace_client.utils.createInventoryClient()
+inv_api = rspace_client.utils.create_inventory_client()
 
 print("Creating an Instrument Template")
 

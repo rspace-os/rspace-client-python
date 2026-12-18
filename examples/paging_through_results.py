@@ -9,8 +9,8 @@ def print_document_names(response):
         print(document["name"], document["id"], document["lastModified"])
 
 
-# Parse command line parameters
-client = rspace_client.utils.createELNClient()
+# Reads RSPACE_URL and RSPACE_API_KEY from the environment
+client = rspace_client.utils.create_eln_client()
 
 # Simple search
 response = client.get_documents()

@@ -5,9 +5,8 @@ from datetime import date, timedelta
 
 import rspace_client
 
-# Parse command line parameters
-# Parse command line parameters
-client = rspace_client.utils.createELNClient()
+# Reads RSPACE_URL and RSPACE_API_KEY from the environment
+client = rspace_client.utils.create_eln_client()
 
 # Get all activity related to documents being created or modified last week
 date_from = date.today() - timedelta(days=7)

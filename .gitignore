@@ -96,10 +96,6 @@ ENV/
 #*.log
 examples/deletedUserslog.txt
 .spyproject/
-.spyproject/
-rspace_client/.spyproject/
-rspace_client/.spyproject/config/workspace.ini
-rspace_client/.spyproject/config/workspace.ini
 
 # mac os
 .DS_Store

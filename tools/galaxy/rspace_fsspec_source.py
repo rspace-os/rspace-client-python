@@ -23,7 +23,6 @@ Galaxy 25.1 and 26.x differ in how they call the path hooks (with or without a `
 argument) and ``_open_fs`` (with or without ``cache_options``); the signatures below accept
 both.
 """
-from typing import Optional, Union
 
 from galaxy.files.models import FilesSourceRuntimeContext
 from galaxy.util.config_templates import TemplateExpansion
@@ -42,18 +41,18 @@ except ImportError:
 
 
 class RSpaceUnifiedFileSourceTemplateConfiguration(FsspecBaseFileSourceTemplateConfiguration):
-    endpoint: Union[str, TemplateExpansion]
-    api_key: Union[str, TemplateExpansion]
-    mounts: Optional[Union[str, TemplateExpansion]] = None
-    path_style: Optional[Union[str, TemplateExpansion]] = None
-    fetch_sizes: Union[bool, TemplateExpansion] = True
+    endpoint: str | TemplateExpansion
+    api_key: str | TemplateExpansion
+    mounts: str | TemplateExpansion | None = None
+    path_style: str | TemplateExpansion | None = None
+    fetch_sizes: bool | TemplateExpansion = True
 
 
 class RSpaceUnifiedFileSourceConfiguration(FsspecBaseFileSourceConfiguration):
     endpoint: str
     api_key: str
-    mounts: Optional[str] = None
-    path_style: Optional[str] = None
+    mounts: str | None = None
+    path_style: str | None = None
     fetch_sizes: bool = True
 
 
@@ -70,7 +69,7 @@ class RSpaceUnifiedFilesSource(
     def _open_fs(
         self,
         context: FilesSourceRuntimeContext[RSpaceUnifiedFileSourceConfiguration],
-        cache_options: Optional[CacheOptionsDictType] = None,
+        cache_options: CacheOptionsDictType | None = None,
     ):
         if RSpaceFilesystem is None:
             raise self.required_package_exception

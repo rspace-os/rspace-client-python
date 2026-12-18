@@ -12,8 +12,8 @@ def printSharedItemNames(response):
     print(",".join(names))
 
 
-# Parse command line parameters
-client = rspace_client.utils.createELNClient()
+# Reads RSPACE_URL and RSPACE_API_KEY from the environment
+client = rspace_client.utils.create_eln_client()
 
 groups = client.get_groups()
 if len(groups) == 0:

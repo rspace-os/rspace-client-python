@@ -71,6 +71,14 @@ class GridContainerTest(unittest.TestCase):
         self.assertTrue(grid.accept_subsamples())
         self.assertFalse(grid.accept_containers())
 
+    def test_storable_content_types_null_flags_are_false(self):
+        raw_json = self.container.data
+        raw_json["canStoreSamples"] = None
+        raw_json["canStoreContainers"] = None
+        grid = Container.of(raw_json)
+        self.assertIs(False, grid.accept_subsamples())
+        self.assertIs(False, grid.accept_containers())
+
     def test_grid_location_repr(self):
         cell = GridLocation(3, 4)
         self.assertEqual("GridLocation(3, 4)", repr(cell))

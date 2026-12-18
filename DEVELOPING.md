@@ -24,8 +24,8 @@ to install all project dependencies, including the dev tools below, into your vi
 We use [ruff](https://docs.astral.sh/ruff/) for linting and formatting, and [mypy](https://mypy-lang.org/) for type checking.
 
 ```
-poetry run ruff check rspace_client examples
-poetry run ruff format rspace_client examples
+poetry run ruff check rspace_client examples tools
+poetry run ruff format rspace_client examples tools
 poetry run mypy rspace_client
 ```
 

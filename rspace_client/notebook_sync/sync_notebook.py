@@ -483,8 +483,8 @@ async def sync_notebook_to_rspace(rspace_url="", attached_data_files="", noteboo
         """
         try:
             calculated_notebook_name = calculate_notebook_name()
-        except:
-            calculated_notebook_name is None
+        except Exception:
+            calculated_notebook_name = None
         # if we cant calculate a notebook name return false
         return notebook_is_python_based(relative_notebook_path) and get_target_notebook_name() == calculated_notebook_name
 
