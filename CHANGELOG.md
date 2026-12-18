@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file
 
 ## Unreleased
 
+Inventory Link fields require RSpace 2.27 or later. Nothing else in this release needs a
+newer RSpace server than 2.7.4 did.
+
 - New `rspace_client.fs`: RSpace as an [fsspec](https://filesystem-spec.readthedocs.io)
   filesystem. `RSpaceFilesystem` mounts `gallery/`, `inventory/` and `workspace/` (Gallery
   folders and files; Inventory benches, containers, samples, subsamples, templates and
