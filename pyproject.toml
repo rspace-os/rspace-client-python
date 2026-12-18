@@ -1,6 +1,6 @@
 [project]
 name = "rspace-client"
-version = "2.7.4"
+version = "2.8.0"
 description = "A client for calling RSpace ELN and Inventory APIs"
 license = "Apache-2.0"
 authors = [
