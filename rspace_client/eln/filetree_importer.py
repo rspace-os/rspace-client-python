@@ -9,17 +9,18 @@ import os
 import re
 from typing import Any
 
+from rspace_client.eln import eln
 from rspace_client.eln.dcs import DocumentCreationStrategy as DCS
 
 
-def assert_is_readable_dir(data_dir):
+def assert_is_readable_dir(data_dir: str | os.PathLike[str]) -> None:
     if not os.access(data_dir, os.R_OK):
         raise ValueError(f"{data_dir} is not readable")
     if not os.path.isdir(data_dir):
         raise ValueError(f"{data_dir} is not a directory")
 
 
-def _strip_trailing_separator(path, pathmod=os.path):
+def _strip_trailing_separator(path: str, pathmod: Any = os.path) -> str:
     """
     "data/" -> "data". A root keeps its separator: "C:\\" -> "C:" would mean the
     current directory on drive C. Only the separator goes: normpath would rewrite
@@ -31,10 +32,17 @@ def _strip_trailing_separator(path, pathmod=os.path):
 
 
 class TreeImporter:
-    def __init__(self, eln_client):
+    def __init__(self, eln_client: "eln.ELNClient") -> None:
         self.cli = eln_client
 
-    def _create_file_linking_doc(self, content, parent_folder_id, name, path2Id, path):
+    def _create_file_linking_doc(
+        self,
+        content: str,
+        parent_folder_id: int | str | None,
+        name: str,
+        path2Id: dict[str, str],
+        path: str,
+    ) -> None:
         rs_doc = self.cli.create_document(
             name,
             parent_folder_id=parent_folder_id,
@@ -56,12 +64,12 @@ class TreeImporter:
         parent_folder_id: int | str | None = None,
         ignore_hidden_folders: bool = True,
         halt_on_error: bool = False,
-        doc_creation=DCS.DOC_PER_FILE,
+        doc_creation: DCS = DCS.DOC_PER_FILE,
     ) -> dict:
-        def _sanitize(path):
+        def _sanitize(path: str) -> str:
             return re.sub(r"/", "-", path)
 
-        def _filter_dot_files(names):
+        def _filter_dot_files(names: list[str]) -> None:
             # Replace the contents in place: os.walk only skips pruned subfolders
             # if the list it handed out is modified. Removing while iterating
             # skipped the entry after each removed one.

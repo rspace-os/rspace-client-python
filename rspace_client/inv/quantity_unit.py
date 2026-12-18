@@ -5,6 +5,8 @@ Some content
 @author: richard
 """
 
+from typing import Any
+
 
 class QuantityUnit:
     """
@@ -60,7 +62,7 @@ class QuantityUnit:
         return len(QuantityUnit._find_label(label)) > 0
 
     @staticmethod
-    def _find_label(label):
+    def _find_label(label: str) -> list[dict[str, Any]]:
         return [x for x in QuantityUnit.data if x["label"] == label]
 
     @staticmethod

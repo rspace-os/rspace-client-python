@@ -11,6 +11,27 @@ All notable changes to this project will be documented in this file
 Inventory Link fields require RSpace 2.27 or later. Nothing else in this release needs a
 newer RSpace server than 2.7.4 did.
 
+- The package is now typed (PEP 561): it ships `py.typed`, so mypy, pyright and IDEs
+  check calls against its annotations instead of treating it as `Any`. Every public
+  method of `ELNClient`, `InventoryClient` and `rspace_client.fs` has parameter and
+  return types, and parameters that default to `None` are typed `X | None`.
+  Projects that type-check may see new errors where they pass a wrong type, and
+  should no longer need `ignore_missing_imports` for `rspace_client`. Corrected
+  return types: `InventoryClient.get_instrument_revisions` returns a dict with
+  `revisionsCount` and `revisions`, `add_items_to_list_container` a
+  `BulkOperationResult`; the ELN delete methods and `unshareItem` return the
+  `requests.Response` they always returned.
+- `rspace_client.eln` and `rspace_client.inv` are now regular packages with an
+  `__init__.py`, so tools that read the package statically (documentation generators,
+  griffe) can find them. Several `ELNClient` docstrings named parameters the methods do
+  not have; they now match the signatures.
+- snake_case names for the last camelCase methods: `ELNClient.share_documents`
+  (parameters `items_to_share`, `group_id`, `shared_folder_id`), `unshare_item`,
+  `delete_temp_user`, and `ClientBase.delete_resource`; `list_folder_tree` takes
+  `types_to_include`. The old names (`shareDocuments`, `unshareItem`, `deleteTempUser`,
+  `doDelete`, `typesToInclude=`) still work and emit a `DeprecationWarning`; they will be
+  removed in 3.0.
+
 - New `rspace_client.fs`: RSpace as an [fsspec](https://filesystem-spec.readthedocs.io)
   filesystem. `RSpaceFilesystem` mounts `gallery/`, `inventory/` and `workspace/` (Gallery
   folders and files; Inventory benches, containers, samples, subsamples, templates and

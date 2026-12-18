@@ -89,11 +89,11 @@ def _document_lock(server: str, doc_gid: str) -> threading.Lock:
         return _document_locks.setdefault((server, doc_gid), threading.Lock())
 
 
-def _file_token(file_id) -> str:
+def _file_token(file_id: object) -> str:
     return f"<fileId={file_id}>"
 
 
-def _gallery_file_number(media_file_gid) -> str:
+def _gallery_file_number(media_file_gid: object) -> str:
     """The numeric part of a Gallery file id ('GL102' or '102' -> '102').
 
     The value ends up inside a document's HTML, so only a real file id is accepted: anything
@@ -106,7 +106,7 @@ def _gallery_file_number(media_file_gid) -> str:
     return match.group(1)
 
 
-def strip_file_references(content: str, file_id) -> str | None:
+def strip_file_references(content: str, file_id: object) -> str | None:
     """
     Remove everything in a field's HTML that references Gallery file ``file_id``:
     the literal ``<fileId=N>`` token the API accepts on write, and the markup the
@@ -273,10 +273,12 @@ class WorkspaceFilesystem(RSpaceFSBase):
         replaced the content in between, the edit is applied again to what is there now.
         """
         server = getattr(self.eln_client, "rspace_url", "")
-        with _document_lock(server, target.parent_gid):
+        with _document_lock(server, target.require_parent_gid()):
             for attempt in range(FIELD_EDIT_ATTEMPTS):
-                document = self._record(target.parent_gid)
-                field = self._field(target.parent_gid, target.field_gid, document)
+                document = self._record(target.require_parent_gid())
+                field = self._field(
+                    target.require_parent_gid(), target.require_field_gid(), document
+                )
                 if attempt and applied(
                     field
                 ):  # the other writer's content already has it
@@ -284,7 +286,9 @@ class WorkspaceFilesystem(RSpaceFSBase):
                 self._update_field_content(
                     document, field, edit(field.get("content") or "")
                 )
-                if applied(self._field(target.parent_gid, target.field_gid)):
+                if applied(
+                    self._field(target.require_parent_gid(), target.require_field_gid())
+                ):
                     return
         raise OSError(
             errno.EAGAIN,
@@ -304,7 +308,7 @@ class WorkspaceFilesystem(RSpaceFSBase):
         raw.pop("fields", None)
         return self._entry(raw, True, gid, writable=not document.get("signed"))
 
-    def _read_only_segment(self, name, gid: str, signed: bool) -> str:
+    def _read_only_segment(self, name: object, gid: str, signed: bool) -> str:
         """The field's path segment, marked when its document is locked.
 
         Only under the ``name`` style: the other two spell a segment so that a machine can
@@ -362,13 +366,15 @@ class WorkspaceFilesystem(RSpaceFSBase):
         if target.kind in ("root", "folder"):
             return self._records_entries(self._tree_items(target.gid), target.gid)
         if target.kind == "document":
-            document = self._record(target.gid)
+            document = self._record(target.require_gid())
             signed = bool(document.get("signed"))
             return (
                 self._field_entry(field, signed=signed)
                 for field in self._file_fields(document)
             )
-        files = self._field(target.parent_gid, target.field_gid).get("files", [])
+        files = self._field(
+            target.require_parent_gid(), target.require_field_gid()
+        ).get("files", [])
         return (self._entry(file, False) for file in files)
 
     # ------------------------------------------------------------ info
@@ -378,21 +384,32 @@ class WorkspaceFilesystem(RSpaceFSBase):
             return make_entry("", True, raw={"name": "Workspace"})
         if target.kind == "folder":
             return self._entry(
-                self.eln_client.get_folder(target.gid[2:]), True, target.gid
+                self.eln_client.get_folder(target.require_gid()[2:]),
+                True,
+                target.require_gid(),
             )
         if target.kind == "document":
-            return self._document_entry(self._record(target.gid), target.gid)
+            return self._document_entry(
+                self._record(target.require_gid()), target.require_gid()
+            )
         if target.kind == "field":
-            document = self._record(target.parent_gid)
+            document = self._record(target.require_parent_gid())
             return self._field_entry(
-                self._field(target.parent_gid, target.field_gid, document),
+                self._field(
+                    target.require_parent_gid(), target.require_field_gid(), document
+                ),
                 signed=bool(document.get("signed")),
             )
         return self._entry(self._placed_file(path, target), False, target.gid)
 
     def _placed_file(self, path: str, target: Target) -> dict:
         """The file as the field it was reached through links it."""
-        for file in self._field(target.parent_gid, target.field_gid).get("files") or []:
+        for file in (
+            self._field(target.require_parent_gid(), target.require_field_gid()).get(
+                "files"
+            )
+            or []
+        ):
             if file.get("globalId") == target.gid:
                 return file
         raise FileNotFoundError(
@@ -403,7 +420,11 @@ class WorkspaceFilesystem(RSpaceFSBase):
 
     @writes
     def mkdir(
-        self, path: str, create_parents: bool = True, exist_ok: bool = False, **kwargs
+        self,
+        path: str,
+        create_parents: bool = True,
+        exist_ok: bool = False,
+        **kwargs: Any,
     ) -> None:
         """Create a Workspace folder. Notebooks and documents are not created here."""
         path = self._strip_protocol(path)
@@ -432,7 +453,7 @@ class WorkspaceFilesystem(RSpaceFSBase):
         target = self._resolve(path)
         folder_gid = (
             target.gid
-            if target.kind == "folder" and target.gid[:2] in FOLDER_PREFIXES
+            if target.kind == "folder" and target.require_gid()[:2] in FOLDER_PREFIXES
             else None
         )
         self._remove_folder(
@@ -461,8 +482,8 @@ class WorkspaceFilesystem(RSpaceFSBase):
             raise NotImplementedError(
                 f"{container!r}: files are uploaded into a document field folder (a text field)"
             )
-        document = self._record(target.parent_gid)
-        self._field(target.parent_gid, target.field_gid, document)
+        document = self._record(target.require_parent_gid())
+        self._field(target.require_parent_gid(), target.require_field_gid(), document)
         # Checked before the upload: the field update afterwards would be refused and the
         # file would be stranded in the Gallery, which the API cannot delete.
         self._require_unsigned(document, container, "Nothing was uploaded.")
@@ -501,7 +522,7 @@ class WorkspaceFilesystem(RSpaceFSBase):
         target = self._resolve(path)
         if target.kind != "file":
             raise IsADirectoryError(errno.EISDIR, f"{path!r} is not a file", path)
-        file_number = target.gid[2:]
+        file_number = target.require_gid()[2:]
 
         def unlink(content: str) -> str:
             stripped = strip_file_references(content, file_number)

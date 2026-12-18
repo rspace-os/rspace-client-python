@@ -42,7 +42,7 @@ def is_root(path: str) -> bool:
     return path in ROOT_PATHS
 
 
-def segments(path: str) -> list:
+def segments(path: str) -> list[str]:
     """The path's segments, without empty ones ('/a//b/' -> ['a', 'b'])."""
     return [s for s in path.split("/") if s]
 
@@ -75,7 +75,7 @@ def parse_segment(segment: str) -> tuple[str | None, str | None]:
 RESERVED_SEGMENTS = (".", "..")
 
 
-def _sanitise_label(name) -> str:
+def _sanitise_label(name: object) -> str:
     """Make an RSpace name safe as a path segment.
 
     RSpace names are written by people and can hold anything. Both separators are replaced
@@ -89,13 +89,13 @@ def _sanitise_label(name) -> str:
     return "" if text in RESERVED_SEGMENTS else text
 
 
-def _labelled_segment(name, gid: str) -> str:
+def _labelled_segment(name: object, gid: str) -> str:
     """'Images [GF12]' (falls back to the bare id when the name is empty)."""
     label = _sanitise_label(name)
     return f"{label} [{gid}]" if label else gid
 
 
-def disambiguated_segment(name, gid: str) -> str:
+def disambiguated_segment(name: object, gid: str) -> str:
     """A unique segment for a record whose name a sibling already took.
 
     ``'data.csv'`` becomes ``'data [GL112].csv'`` rather than ``'data.csv [GL112]'``, so
@@ -134,7 +134,7 @@ def unmarked(segment: str) -> str:
     )
 
 
-def segment_for(style: str, name, gid: str) -> str:
+def segment_for(style: str, name: object, gid: str) -> str:
     """The path segment for a record under the given path style."""
     if style == "id":
         return gid

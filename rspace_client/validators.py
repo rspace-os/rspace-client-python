@@ -3,14 +3,16 @@ import decimal
 import numbers
 import re
 import sys
+from collections.abc import Collection
+from typing import Any, NoReturn
 from urllib.parse import urlparse
 
 
 class AbsValidator:
-    def validate(self, item):
+    def validate(self, item: Any) -> None:
         pass
 
-    def raise_type_error(self, value, expected_type: str):
+    def raise_type_error(self, value: Any, expected_type: str) -> NoReturn:
         raise TypeError(f"Expected {value!r} to be {expected_type}")
 
 
@@ -35,7 +37,7 @@ class Number(AbsValidator):
     the server accepts. Rejects bool, nan and infinity.
     """
 
-    def validate(self, value):
+    def validate(self, value: Any) -> None:
         if isinstance(value, bool) or not isinstance(
             value, (numbers.Real, decimal.Decimal, str)
         ):
@@ -56,25 +58,25 @@ class Number(AbsValidator):
 
 
 class String(AbsValidator):
-    def validate(self, value):
+    def validate(self, value: Any) -> None:
         if not isinstance(value, str):
             self.raise_type_error(value, "a string")
 
 
 class Date(AbsValidator):
-    def validate(self, value):
+    def validate(self, value: Any) -> None:
         if not isinstance(value, dt.date) and not isinstance(value, dt.datetime):
             self.raise_type_error(value, "a datetime or date")
 
 
 class Time(AbsValidator):
-    def validate(self, value):
+    def validate(self, value: Any) -> None:
         if not isinstance(value, dt.datetime) and not isinstance(value, dt.time):
             self.raise_type_error(value, "a datetime or time")
 
 
 class URL(AbsValidator):
-    def validate(self, item):
+    def validate(self, item: Any) -> None:
         if isinstance(item, str):
             try:
                 urlparse(item)
@@ -90,10 +92,10 @@ class OneOf(AbsValidator):
     Validates that argument is one of a list of items passed into constructor
     """
 
-    def __init__(self, options):
+    def __init__(self, options: Collection[str]) -> None:
         self.options = options
 
-    def validate(self, value: str):
+    def validate(self, value: Any) -> None:
         if not isinstance(value, str) or value not in self.options:
             self.raise_type_error(value, f"to be one of [{', '.join(self.options)}]")
 
@@ -103,10 +105,10 @@ class AllOf(AbsValidator):
     Validates that all items in the argument  are in the list of items passed into constructor
     """
 
-    def __init__(self, options):
+    def __init__(self, options: Collection[str]) -> None:
         self.options = options
 
-    def validate(self, chosen):
+    def validate(self, chosen: Any) -> None:
         if not isinstance(chosen, list) or not all([c in self.options for c in chosen]):
             raise TypeError(
                 f"Expected all chosen items {chosen!r} to be in [{', '.join(self.options)}]"

@@ -28,6 +28,7 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
   "Topic :: Software Development :: Libraries",
+  "Typing :: Typed",
 ]
 dependencies = [
   "requests>=2.25.1,<3",
@@ -95,21 +96,18 @@ ignore = ["E501"]
 [tool.mypy]
 python_version = "3.10"
 ignore_missing_imports = true
-# Much of this code predates type hints and puts `= None` defaults on
-# non-Optional annotations. implicit_optional keeps mypy's pre-1.0 behaviour of
-# treating those as Optional, so this tooling change doesn't have to edit every
-# signature. Remove it once the code is fully typed.
-implicit_optional = true
 exclude = ["rspace_client/notebook_sync"]
 
-# rspace_client.fs and its offline mock server reached main after the tooling
-# pass and have not been typed yet. They had 59 errors when this block was
-# added, mostly `str | None` passed where `str` is expected. Delete the block
-# to see them.
+# Library code must be fully typed: it ships py.typed, so users' type checkers read
+# these signatures. Tests and examples are exempt. mypy applies the most specific
+# module pattern, so the tests override wins over rspace_client.*.
 [[tool.mypy.overrides]]
-module = [
-  "rspace_client.fs.*",
-  "rspace_client.tests.mock_rspace.*",
-  "rspace_client.tests.mock_server_case",
-]
-ignore_errors = true
+module = ["rspace_client.*"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+
+[[tool.mypy.overrides]]
+module = ["rspace_client.tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+

@@ -189,7 +189,7 @@ def api_call(callname, apiCall):
     returnval = ""
     start = time.time()
     if api_simulate:
-        if callname != "shareDocuments":
+        if callname != "share_documents":
             simulated_response["id"] += 1
             simulated_response["globalId"] += 1
         returnval = simulated_response
@@ -225,8 +225,8 @@ def share_document(docId, groupId, folderId, origFilePath="None"):
     if origFilePath not in shared_sdocs:
         print(f"Sharing document {docId} with group {groupId} into folder {folderId}")
         api_call(
-            "shareDocuments",
-            lambda: client.shareDocuments([docId], groupId, sharedFolderId=folderId),
+            "share_documents",
+            lambda: client.share_documents([docId], groupId, shared_folder_id=folderId),
         )
         log_api_success("SDS", docId, origFilePath)
         shared_sdocs[origFilePath] = docId

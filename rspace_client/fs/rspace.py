@@ -41,8 +41,8 @@ from __future__ import annotations
 import errno
 import io
 import os
-from collections.abc import Collection, Iterator
-from typing import Any
+from collections.abc import Callable, Collection, Iterable, Iterator
+from typing import Any, BinaryIO, Literal, cast, overload
 from urllib.parse import parse_qs, urlsplit
 
 from fsspec.spec import AbstractFileSystem
@@ -50,7 +50,13 @@ from fsspec.spec import AbstractFileSystem
 from rspace_client.eln import eln
 from rspace_client.inv import inv
 
-from .base import ReadOnlyError, RSpaceFSBase, make_entry, translate_class
+from .base import (
+    LocalPath,
+    ReadOnlyError,
+    RSpaceFSBase,
+    make_entry,
+    translate_class,
+)
 from .gallery import ON_MISMATCH_RAISE, GalleryFilesystem, check_policy
 from .inventory import InventoryFilesystem
 from .workspace import WorkspaceFilesystem
@@ -63,11 +69,11 @@ _TRUE = ("1", "true", "yes", "on")
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
-def _delegate(name: str, guard: str | None = None):
+def _delegate(name: str, guard: str | None = None) -> Callable[..., Any]:
     """A method that hands ``path`` and the remaining arguments to the branch the path
     names. ``guard`` names the operation in the refusal for the fixed top level."""
 
-    def method(self, path, *args, **kwargs):
+    def method(self: RSpaceFilesystem, path: str, *args: Any, **kwargs: Any) -> Any:
         if guard:
             self._reject_root_write(path, guard)
         _, branch, rest = self._route(path)
@@ -131,9 +137,12 @@ class RSpaceFilesystem(AbstractFileSystem):
         self.writable = writable
         self.allow_delete = allow_delete
         self.path_style = path_style
-        self.eln_client = eln_client or eln.ELNClient(server, api_key)
+        # a client is only built when can_build, so server and api_key are set here
+        self.eln_client = eln_client or eln.ELNClient(
+            cast(str, server), cast(str, api_key)
+        )
         if inv_client is None and "inventory" in chosen:
-            inv_client = inv.InventoryClient(server, api_key)
+            inv_client = inv.InventoryClient(cast(str, server), cast(str, api_key))
         #: None when inventory is not mounted and no client was given
         self.inv_client = inv_client
         #: what to do when a file is uploaded to a Gallery folder whose media-type section
@@ -186,14 +195,22 @@ class RSpaceFilesystem(AbstractFileSystem):
 
     # ------------------------------------------------------------ URLs
 
+    @overload
     @classmethod
-    def _strip_protocol(cls, path) -> str:
+    def _strip_protocol(cls, path: list[str]) -> list[str]: ...
+
+    @overload
+    @classmethod
+    def _strip_protocol(cls, path: str) -> str: ...
+
+    @classmethod
+    def _strip_protocol(cls, path: Any) -> str | list[str]:
         """``rspace://host/gallery/Images?writable=1`` -> ``gallery/Images``. The host and the
         query are connection parameters (see ``_get_kwargs_from_urls``), not part of the
         path, so they are cut off here, once, for every way fsspec hands a URL to a method
         (``url_to_fs``, ``get_mapper``, UPath, ``fs.ls(url)``)."""
         if isinstance(path, list):
-            return [cls._strip_protocol(p) for p in path]
+            return [cls._strip_protocol(p) for p in cast(list[str], path)]
         if isinstance(path, str) and path.startswith("rspace://"):
             path = urlsplit(path).path
         return super()._strip_protocol(path).strip("/")
@@ -284,9 +301,28 @@ class RSpaceFilesystem(AbstractFileSystem):
         head, branch, rest = self._route(path)
         return (self._lift(head, entry) for entry in branch.scandir(rest))
 
+    @overload
     def ls(
-        self, path: str, detail: bool = True, refresh: bool = False, **kwargs
-    ) -> list:
+        self,
+        path: str,
+        detail: Literal[True] = ...,
+        refresh: bool = ...,
+        **kwargs: Any,
+    ) -> list[dict[str, Any]]: ...
+
+    @overload
+    def ls(
+        self, path: str, detail: Literal[False], refresh: bool = ..., **kwargs: Any
+    ) -> list[str]: ...
+
+    @overload
+    def ls(
+        self, path: str, detail: bool, refresh: bool = ..., **kwargs: Any
+    ) -> list[str] | list[dict[str, Any]]: ...
+
+    def ls(
+        self, path: str, detail: bool = True, refresh: bool = False, **kwargs: Any
+    ) -> list[str] | list[dict[str, Any]]:
         path = self._strip_protocol(path)
         if not path:
             out = [self._mount_entry(name) for name in self.mount_names]
@@ -298,7 +334,7 @@ class RSpaceFilesystem(AbstractFileSystem):
             ]
         return out if detail else [entry["name"] for entry in out]
 
-    def info(self, path: str, **kwargs) -> dict:
+    def info(self, path: str, **kwargs: Any) -> dict:
         path = self._strip_protocol(path)
         if not path:
             return make_entry("", True, raw={"name": "RSpace"})
@@ -307,7 +343,9 @@ class RSpaceFilesystem(AbstractFileSystem):
             return self._mount_entry(head)
         return self._lift(head, branch.info(rest, **kwargs))
 
-    def glob(self, path: str, maxdepth: int | None = None, **kwargs):
+    def glob(
+        self, path: str, maxdepth: int | None = None, **kwargs: Any
+    ) -> list[str] | dict[str, dict[str, Any]]:
         path = self._strip_protocol(path)
         head, _, rest = path.partition("/")
         if head in self.branches and rest:
@@ -329,11 +367,11 @@ class RSpaceFilesystem(AbstractFileSystem):
         self,
         path: str,
         mode: str = "rb",
-        block_size=None,
+        block_size: int | None = None,
         autocommit: bool = True,
-        cache_options=None,
-        **kwargs,
-    ):
+        cache_options: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> BinaryIO:
         if self._is_top(path):
             if mode.startswith("r"):
                 raise IsADirectoryError(
@@ -352,7 +390,9 @@ class RSpaceFilesystem(AbstractFileSystem):
 
     cat_file = _delegate("cat_file")
 
-    def download_fileobj(self, path: str, file, chunk_size: int = 128) -> None:
+    def download_fileobj(
+        self, path: str, file: BinaryIO, chunk_size: int = 128
+    ) -> None:
         """Stream the file at ``path`` into the open binary ``file``."""
         if self._is_top(path):
             raise IsADirectoryError(errno.EISDIR, f"{path!r} is a directory", str(path))
@@ -366,7 +406,12 @@ class RSpaceFilesystem(AbstractFileSystem):
     upload_fileobj = _delegate("upload_fileobj", "upload")
 
     def get_file(
-        self, rpath: str, lpath, callback=None, outfile=None, **kwargs
+        self,
+        rpath: str,
+        lpath: LocalPath | BinaryIO,
+        callback: object = None,
+        outfile: object = None,
+        **kwargs: Any,
     ) -> None:
         if self._is_top(rpath):
             return
@@ -374,7 +419,12 @@ class RSpaceFilesystem(AbstractFileSystem):
         branch.get_file(rest, lpath, callback=callback, outfile=outfile, **kwargs)
 
     def put_file(
-        self, lpath, rpath: str, callback=None, mode: str = "overwrite", **kwargs
+        self,
+        lpath: LocalPath,
+        rpath: str,
+        callback: object = None,
+        mode: str = "overwrite",
+        **kwargs: Any,
     ) -> None:
         self._reject_root_write(rpath, "put")
         _, branch, rest = self._route(rpath)
@@ -391,7 +441,12 @@ class RSpaceFilesystem(AbstractFileSystem):
     rmdir = _delegate("rmdir", "rmdir")
     rm_file = _delegate("rm_file", "rm")
 
-    def rm(self, path, recursive: bool = False, maxdepth: int | None = None) -> None:
+    def rm(
+        self,
+        path: str | Iterable[str],
+        recursive: bool = False,
+        maxdepth: int | None = None,
+    ) -> None:
         if recursive:
             raise NotImplementedError("recursive removal is not supported on RSpace")
         for one in [path] if isinstance(path, str) else path:
@@ -424,7 +479,7 @@ class RSpaceFilesystem(AbstractFileSystem):
         media = str(record.get("mediaFileGlobalId") or "")
         return (media, name) if media.startswith("GL") else None
 
-    def cp_file(self, path1: str, path2: str, **kwargs) -> None:
+    def cp_file(self, path1: str, path2: str, **kwargs: Any) -> None:
         """
         Copy within RSpace. A Gallery file copied into Inventory or the Workspace is
         **linked**, not duplicated: no bytes move, and both places refer to the one file.
@@ -456,7 +511,7 @@ class RSpaceFilesystem(AbstractFileSystem):
         path2: str,
         recursive: bool = False,
         maxdepth: int | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """As in the branches: refuse before copying when the source cannot be removed."""
         self._reject_root_write(path2, "move")

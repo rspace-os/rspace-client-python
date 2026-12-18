@@ -22,14 +22,14 @@ class AdvancedQueryBuilder:
         FORM = "form"
         ATTACHMENT = "attachment"
 
-    def __init__(self, operator="and"):
+    def __init__(self, operator: str = "and") -> None:
         """
         :param operator: either 'and' or 'or'
         """
         self.operand = operator
-        self.terms = []
+        self.terms: list[dict[str, str]] = []
 
-    def add_term(self, query, query_type):
+    def add_term(self, query: str, query_type: QueryType) -> "AdvancedQueryBuilder":
         """
         Adds an additional search term to the query.
         :param query: query depending on the query_type can be either a text, date or Global ID
@@ -43,14 +43,14 @@ class AdvancedQueryBuilder:
         self.terms.append({"query": query, "queryType": query_type.value})
         return self
 
-    def get_advanced_query(self):
+    def get_advanced_query(self) -> str:
         """
         Builds an advanced query.
         :return: JSON representation of the built advanced query
         """
         return json.dumps({"operator": self.operand, "terms": self.terms})
 
-    def __str__(self):
+    def __str__(self) -> str:
         """
         :return: JSON representation of the built advanced query
         """

@@ -1,7 +1,10 @@
 import inspect
 import logging
 import re
-from typing import Any
+import warnings
+from collections.abc import Iterator, Mapping
+from types import TracebackType
+from typing import IO, Any, TypeVar
 from urllib.parse import urlparse, urlunparse
 
 import requests
@@ -24,6 +27,8 @@ DEFAULT_BACKOFF_FACTOR = 0.5
 RETRY_STATUSES = (429, 500, 502, 503, 504)
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 
+_ClientT = TypeVar("_ClientT", bound="ClientBase")
+
 
 class _ReadForwarder:
     """
@@ -33,15 +38,15 @@ class _ReadForwarder:
     RSpace file source passes to ``ELNClient.upload_file``) is refused with a TypeError.
     """
 
-    def __init__(self, file):
+    def __init__(self, file: Any) -> None:
         self._file = file
         self.name = getattr(file, "name", None)  # requests names the part after it
 
-    def read(self, *args):
+    def read(self, *args: Any) -> Any:
         return self._file.read(*args)
 
 
-def _readable_part(part):
+def _readable_part(part: Any) -> Any:
     """A multipart file part, with a file object that only reads dynamically wrapped."""
     if isinstance(part, (tuple, list)) and len(part) >= 2:
         return (part[0], _readable_part(part[1])) + tuple(part[2:])
@@ -63,10 +68,21 @@ class _RSpaceRetry(Retry):
 
     POST_RETRYABLE_STATUSES = frozenset({429, 503})
 
-    def is_retry(self, method, status_code, has_retry_after=False):
+    def is_retry(
+        self, method: str, status_code: int, has_retry_after: bool = False
+    ) -> bool:
         if method and method.upper() == "POST":
             return status_code in self.POST_RETRYABLE_STATUSES
         return super().is_retry(method, status_code, has_retry_after)
+
+
+def _warn_renamed(old: str, new: str) -> None:
+    """Warn that `old` is a deprecated name for `new`, pointing at the caller's line."""
+    warnings.warn(
+        f"{old} is deprecated; use {new}. It will be removed in rspace-client 3.0",
+        DeprecationWarning,
+        stacklevel=3,
+    )
 
 
 class Pagination:
@@ -80,7 +96,7 @@ class Pagination:
         page_size: int = 10,
         order_by: str | None = None,
         sort_order: str = "asc",
-    ):
+    ) -> None:
         self.data: dict[str, Any] = {
             "pageNumber": page_number,
             "pageSize": page_size,
@@ -94,12 +110,12 @@ class ClientBase:
 
     def __init__(
         self,
-        rspace_url,
-        api_key,
-        timeout=DEFAULT_TIMEOUT,
-        max_retries=DEFAULT_MAX_RETRIES,
-        backoff_factor=DEFAULT_BACKOFF_FACTOR,
-    ):
+        rspace_url: str,
+        api_key: str,
+        timeout: float | tuple[float, float] | None = DEFAULT_TIMEOUT,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        backoff_factor: float = DEFAULT_BACKOFF_FACTOR,
+    ) -> None:
         """
         Initializes RSpace client.
         :param api_key: RSpace API key of a user can be found on 'My Profile' page
@@ -120,7 +136,9 @@ class ClientBase:
         """Implemented by each API-specific subclass (ELNClient, InventoryClient)."""
         raise NotImplementedError
 
-    def _build_session(self, max_retries, backoff_factor):
+    def _build_session(
+        self, max_retries: int, backoff_factor: float
+    ) -> requests.Session:
         session = requests.Session()
         retry = _RSpaceRetry(
             total=max_retries,
@@ -138,23 +156,28 @@ class ClientBase:
         session.headers["apiKey"] = self.api_key
         return session
 
-    def close(self):
+    def close(self) -> None:
         """
         Closes the underlying HTTP session and its pooled connections.
         """
         self._session.close()
 
-    def __enter__(self):
+    def __enter__(self: _ClientT) -> _ClientT:
         return self
 
-    def __exit__(self, exc_type, exc_value, traceback):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         self.close()
 
     @staticmethod
-    def _is_absolute_url(url):
+    def _is_absolute_url(url: str) -> bool:
         return url.startswith("http://") or url.startswith("https://")
 
-    def _rebase_url(self, url):
+    def _rebase_url(self, url: str) -> str:
         """
         Point an absolute URL at the server this client was configured with.
 
@@ -176,14 +199,16 @@ class ClientBase:
             (ours.scheme, ours.netloc, path, link.params, link.query, link.fragment)
         )
 
-    def _get_headers(self, content_type="application/json"):
+    def _get_headers(
+        self, content_type: str | None = "application/json"
+    ) -> dict[str, str]:
         headers = {"apiKey": self.api_key}
         if content_type is not None:
             headers["Accept"] = content_type
         return headers
 
     @staticmethod
-    def _get_numeric_record_id(global_id, prefix=None):
+    def _get_numeric_record_id(global_id: int | str, prefix: str | None = None) -> int:
         """
         Gets numeric part of a global ID.
         :param global_id: global ID (for example, SD123 or FM12) or a plain number
@@ -200,7 +225,7 @@ class ClientBase:
         return int(number)
 
     @staticmethod
-    def _get_formated_error_message(json_error):
+    def _get_formated_error_message(json_error: Any) -> str:
         if not isinstance(json_error, dict):
             # a null or non-object error body must not hide the real failure
             json_error = {"message": json_error} if json_error else {}
@@ -214,14 +239,14 @@ class ClientBase:
         )
 
     @staticmethod
-    def _responseContainsJson(response):
+    def _responseContainsJson(response: requests.Response) -> bool:
         return (
             "Content-Type" in response.headers
             and "application/json" in response.headers["Content-Type"]
         )
 
     @staticmethod
-    def _get_error_detail(response):
+    def _get_error_detail(response: requests.Response) -> str:
         """
         Builds an error description from a response body, tolerating bodies
         whose Content-Type claims JSON but do not parse.
@@ -240,8 +265,8 @@ class ClientBase:
             visible = " ".join(re.sub(r"<[^>]+>", " ", visible).split())
             if len(visible) <= 200:
                 return "error message: {}".format(visible or "an empty HTML page")
-            title = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
-            title = " ".join(title.group(1).split()) if title else ""
+            found = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+            title = " ".join(found.group(1).split()) if found else ""
             return (
                 "error message: the server answered with an HTML error page{}".format(
                     f" ({title})" if title else ""
@@ -250,7 +275,7 @@ class ClientBase:
         return f"error message: {text}"
 
     @staticmethod
-    def _check_status(response):
+    def _check_status(response: requests.Response) -> None:
         """
         Raises AuthenticationError on 401 and ApiError on any other HTTP
         error status; returns None for successful responses.
@@ -281,7 +306,7 @@ class ClientBase:
             ) from e
 
     @staticmethod
-    def _handle_response(response):
+    def _handle_response(response: requests.Response) -> Any:
         ClientBase._check_status(response)
 
         if ClientBase._responseContainsJson(response):
@@ -291,9 +316,11 @@ class ClientBase:
         else:
             return response
 
-    def doDelete(self, path, resource_id):
+    def delete_resource(self, path: str, resource_id: int | str) -> Any:
         """
-        Performs a delete operation for a given resource
+        Deletes one resource: sends DELETE to /<path>/<numeric id>.
+        :param path: the collection, for example "documents" or "/forms"
+        :param resource_id: numeric ID or global ID
         """
         numeric_id = self._get_numeric_record_id(resource_id)
         return self.retrieve_api_results(
@@ -304,9 +331,18 @@ class ClientBase:
             request_type="DELETE",
         )
 
+    def doDelete(self, path: str, resource_id: int | str) -> Any:
+        """Deprecated: use delete_resource(). Will be removed in 3.0."""
+        _warn_renamed("doDelete()", "delete_resource()")
+        return self.delete_resource(path, resource_id)
+
     def retrieve_api_results(
-        self, endpoint, params=None, content_type="application/json", request_type="GET"
-    ):
+        self,
+        endpoint: str,
+        params: Any = None,
+        content_type: str | None = "application/json",
+        request_type: str = "GET",
+    ) -> Any:
         """
         Makes the requested API call and returns either an exception or a parsed JSON response as a dictionary.
         Authentication header is automatically added. In most cases, a specialised method can be used instead.
@@ -354,7 +390,12 @@ class ClientBase:
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
             raise RSpaceConnectionError(e) from e
 
-    def _post_multipart(self, endpoint, files=None, data=None):
+    def _post_multipart(
+        self,
+        endpoint: str,
+        files: Mapping[str, Any] | None = None,
+        data: Mapping[str, Any] | None = None,
+    ) -> Any:
         """
         POSTs a multipart/form-data request (typically a file upload) through
         the shared session, so timeout, retries and error handling behave the
@@ -382,7 +423,9 @@ class ClientBase:
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
             raise RSpaceConnectionError(e) from e
 
-    def _get_raw_response(self, url, params=None, accept="application/octet-stream"):
+    def _get_raw_response(
+        self, url: str, params: Any = None, accept: str = "application/octet-stream"
+    ) -> requests.Response:
         """
         GETs a URL through the shared session and returns the raw response,
         for binary content such as images. Raises AuthenticationError or
@@ -402,7 +445,7 @@ class ClientBase:
         return response
 
     @staticmethod
-    def _get_links(response):
+    def _get_links(response: Mapping[str, Any]) -> list[dict[str, Any]]:
         """
         Finds links part of the response. Most responses contain links section with URLs that might be useful to query
         for further information.
@@ -414,7 +457,7 @@ class ClientBase:
         except KeyError:
             raise NoSuchLinkRel("There are no links!") from None
 
-    def get_link_contents(self, response, link_rel):
+    def get_link_contents(self, response: Mapping[str, Any], link_rel: str) -> Any:
         """
         Finds a link with rel attribute equal to link_rel and retrieves its contents.
         :param response: response from the API server
@@ -423,7 +466,7 @@ class ClientBase:
         """
         return self.retrieve_api_results(self.get_link(response, link_rel))
 
-    def get_link(self, response, link_rel):
+    def get_link(self, response: Mapping[str, Any], link_rel: str) -> str:
         """
         Finds a link with rel attribute equal to link_rel.
         :param response: response from the API server.
@@ -439,7 +482,9 @@ class ClientBase:
             )
         )
 
-    def download_link_to_file(self, url, filename, chunk_size=8192):
+    def download_link_to_file(
+        self, url: str, filename: str | IO[bytes], chunk_size: int = 8192
+    ) -> None:
         """
         Downloads a file from the API server, streaming it to disk in chunks
         so large files are not buffered in memory.
@@ -468,7 +513,7 @@ class ClientBase:
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
             raise RSpaceConnectionError(e) from e
 
-    def link_exists(self, response, link_rel):
+    def link_exists(self, response: Mapping[str, Any], link_rel: str) -> bool:
         """
         Checks whether there is a link with rel attribute equal to link_rel in the links section of the response.
         :param response: response from the API server
@@ -477,7 +522,7 @@ class ClientBase:
         """
         return link_rel in [x["rel"] for x in self._get_links(response)]
 
-    def serr(self, msg: str):
+    def serr(self, msg: str) -> None:
         """
         Deprecated: logs a warning through the 'rspace_client' logger instead
         of printing to stderr. Use the logging module directly; this method
@@ -489,7 +534,7 @@ class ClientBase:
         self,
         endpoint: str,
         pagination: Pagination | None = None,
-    ):
+    ) -> Iterator[Any]:
         """
         Yields items, making paginated requests to the server as each page
         is consumed by the calling code.

@@ -45,16 +45,16 @@ class ELNClientMethodsTest(unittest.TestCase):
 
     @responses.activate
     def test_delete_document_requests_a_single_slash_url(self):
-        # regression: doDelete used to build //documents/5
+        # regression: delete_resource (then doDelete) used to build //documents/5
         responses.add(responses.DELETE, ELN_API + "/documents/5", status=204)
         self.client.delete_document(5)
         self.assertEqual(ELN_API + "/documents/5", responses.calls[0].request.url)
 
     @responses.activate
-    def test_doDelete_tolerates_a_leading_slash_on_the_path(self):
+    def test_delete_resource_tolerates_a_leading_slash_on_the_path(self):
         responses.add(responses.DELETE, ELN_API + "/forms/3", status=204)
-        self.client.doDelete("/forms", 3)
-        self.client.doDelete("forms", "FM3")
+        self.client.delete_resource("/forms", 3)
+        self.client.delete_resource("forms", "FM3")
         self.assertEqual(
             [ELN_API + "/forms/3"] * 2, [c.request.url for c in responses.calls]
         )

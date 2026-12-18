@@ -108,6 +108,8 @@ class MockRSpaceServer(ThreadingHTTPServer):
     @property
     def url(self) -> str:
         host, port = self.server_address[:2]
+        if isinstance(host, bytes):  # only for AF_UNIX sockets; this server is TCP
+            host = host.decode()
         return f"http://{host}:{port}"
 
     def reset(self) -> None:

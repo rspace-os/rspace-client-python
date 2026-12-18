@@ -1,7 +1,7 @@
 import contextlib
 import logging
 import warnings
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from io import BytesIO
 from typing import Any, BinaryIO
 
@@ -56,12 +56,12 @@ def _with_parsable_created(info: Mapping[str, Any]) -> Mapping[str, Any]:
     return info
 
 
-def is_folder(path):
+def is_folder(path: str) -> bool:
     return path.split("/")[-1][:2] == "GF"
 
 
 class GalleryInfo(Info):
-    def __init__(self, obj, *args, **kwargs) -> None:
+    def __init__(self, obj: Mapping[str, Any], *args: Any, **kwargs: Any) -> None:
         super().__init__(obj, *args, **kwargs)
         self.globalId = obj["rspace"]["globalId"]
 
@@ -107,7 +107,7 @@ class GalleryFilesystem(FS):
             )
         self.gallery_id = gallery["id"]
 
-    def _all_records(self, folder_id) -> Iterator[dict]:
+    def _all_records(self, folder_id: int | str | None) -> Iterator[dict]:
         """All records of a folder listing, following its 'next' links: the Home folder
         of a busy account holds more than one page, and Gallery need not be on the first."""
         page = self.eln_client.list_folder_tree(folder_id)
@@ -128,7 +128,7 @@ class GalleryFilesystem(FS):
             followed.add(next_link)
             page = self.eln_client.get_link_contents(page, "next")
 
-    def getinfo(self, path, namespaces=None) -> Info:
+    def getinfo(self, path: str, namespaces: Collection[str] | None = None) -> Info:
         is_file = path.split("/")[-1][:2] == "GL"
         info = None
         if is_folder(path):
@@ -167,7 +167,7 @@ class GalleryFilesystem(FS):
         return self.opendir("/GF" + str(new_id))
 
     def openbin(
-        self, path: str, mode: str = "r", buffering: int = -1, **options
+        self, path: str, mode: str = "r", buffering: int = -1, **options: Any
     ) -> BinaryIO:
         """
         This method is added for conformance with the FS interface, but in
@@ -194,7 +194,7 @@ class GalleryFilesystem(FS):
         if _mode.writing:
             file = BytesIO()
 
-            def upload_callback():
+            def upload_callback() -> None:
                 file.seek(0)
                 self.upload(path, file)
 

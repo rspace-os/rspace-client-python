@@ -40,6 +40,12 @@ from datetime import datetime, timezone
 from typing import (
     Any,
     BinaryIO,
+    Literal,
+    NoReturn,
+    TypeAlias,
+    TypeVar,
+    cast,
+    overload,
 )
 
 from fsspec.spec import AbstractBufferedFile, AbstractFileSystem
@@ -52,6 +58,12 @@ from rspace_client.exceptions import (
 )
 
 from . import paths
+
+#: A local file system path, as ``open`` and ``os.makedirs`` take it.
+LocalPath: TypeAlias = str | bytes | os.PathLike[str] | os.PathLike[bytes]
+
+_F = TypeVar("_F", bound=Callable[..., Any])
+_C = TypeVar("_C")
 
 # ------------------------------------------------------------------ errors
 #
@@ -131,7 +143,7 @@ _TRANSLATED_METHODS = (
 _CLIENT_ERRORS = (ApiError, AuthenticationError, RSpaceConnectionError)
 
 
-def _reraise(exc: Exception, path: str):
+def _reraise(exc: Exception, path: str) -> NoReturn:
     translated = os_error_for(exc, path)
     if translated is None:
         raise exc
@@ -145,13 +157,13 @@ def _translating_iterator(iterator: Iterator, path: str) -> Iterator:
         _reraise(exc, path)
 
 
-def translate_api_errors(method):
+def translate_api_errors(method: _F) -> _F:
     """Wrap a filesystem method so RSpace client errors surface as ``OSError``."""
     if getattr(method, "_translates_api_errors", False):
         return method
 
     @functools.wraps(method)
-    def wrapper(self, path, *args, **kwargs):
+    def wrapper(self: object, path: object, *args: Any, **kwargs: Any) -> Any:
         try:
             result = method(self, path, *args, **kwargs)
         except _CLIENT_ERRORS as exc:
@@ -162,37 +174,37 @@ def translate_api_errors(method):
             return _translating_iterator(result, str(path))
         return result
 
-    wrapper._translates_api_errors = True
-    return wrapper
+    wrapper._translates_api_errors = True  # type: ignore[attr-defined]
+    return cast(_F, wrapper)
 
 
-def translate_class(cls) -> None:
+def translate_class(cls: type) -> None:
     """Apply ``translate_api_errors`` to the public methods ``cls`` itself defines."""
     for name in _TRANSLATED_METHODS:
         if name in cls.__dict__:
             setattr(cls, name, translate_api_errors(cls.__dict__[name]))
 
 
-def writes(method):
+def writes(method: _F) -> _F:
     """Mark a method that changes the server: it is refused unless ``writable=True``."""
 
     @functools.wraps(method)
-    def wrapper(self, path, *args, **kwargs):
+    def wrapper(self: RSpaceFSBase, path: str, *args: Any, **kwargs: Any) -> Any:
         self._require_writable(path)
         return method(self, path, *args, **kwargs)
 
-    return wrapper
+    return cast(_F, wrapper)
 
 
-def deletes(method):
+def deletes(method: _F) -> _F:
     """Mark a method that removes something: it is refused unless ``allow_delete=True``."""
 
     @functools.wraps(method)
-    def wrapper(self, path, *args, **kwargs):
+    def wrapper(self: RSpaceFSBase, path: str, *args: Any, **kwargs: Any) -> Any:
         self._require_delete(path)
         return method(self, path, *args, **kwargs)
 
-    return wrapper
+    return cast(_F, wrapper)
 
 
 # ------------------------------------------------------------------ entries
@@ -264,8 +276,34 @@ class Target:
     field_gid: str | None = None
     section: str | None = None
 
+    # Which fields are set depends on ``kind``, and callers check ``kind`` before reading
+    # them. These return the field as ``str`` for those callers, and fail loudly if a branch
+    # ever builds a Target without it.
+    def require_gid(self) -> str:
+        return self._required("gid", self.gid)
 
-def client_or_new(client, factory, server: str | None, api_key: str | None, what: str):
+    def require_parent_gid(self) -> str:
+        return self._required("parent_gid", self.parent_gid)
+
+    def require_field_gid(self) -> str:
+        return self._required("field_gid", self.field_gid)
+
+    def require_section(self) -> str:
+        return self._required("section", self.section)
+
+    def _required(self, name: str, value: str | None) -> str:
+        if value is None:
+            raise RuntimeError(f"a {self.kind!r} target has no {name}")
+        return value
+
+
+def client_or_new(
+    client: _C | None,
+    factory: Callable[[str, str], _C],
+    server: str | None,
+    api_key: str | None,
+    what: str,
+) -> _C:
     """The client that was passed in, or a new one from ``server`` and ``api_key``."""
     if client is not None:
         return client
@@ -351,7 +389,7 @@ class RSpaceFSBase(AbstractFileSystem):
     #: True where a Gallery file can be attached by reference (``link``) instead of copied.
     CAN_LINK = False
 
-    def __init_subclass__(cls, **kwargs) -> None:
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         # every subclass gets the translation on the methods it defines or overrides, so a new
         # branch cannot forget it
@@ -386,10 +424,18 @@ class RSpaceFSBase(AbstractFileSystem):
 
     # ------------------------------------------------------------ paths
 
+    @overload
     @classmethod
-    def _strip_protocol(cls, path):
+    def _strip_protocol(cls, path: list[str]) -> list[str]: ...
+
+    @overload
+    @classmethod
+    def _strip_protocol(cls, path: str) -> str: ...
+
+    @classmethod
+    def _strip_protocol(cls, path: Any) -> str | list[str]:
         if isinstance(path, list):
-            return [cls._strip_protocol(p) for p in path]
+            return [cls._strip_protocol(p) for p in cast(list[str], path)]
         path = super()._strip_protocol(path)
         return path.strip("/")
 
@@ -397,7 +443,7 @@ class RSpaceFSBase(AbstractFileSystem):
     def _join(parent: str, segment: str) -> str:
         return f"{parent}/{segment}" if parent else segment
 
-    def _segment(self, name, gid: str) -> str:
+    def _segment(self, name: object, gid: str) -> str:
         """Path segment for a record, in this filesystem's path style."""
         return paths.segment_for(self.path_style, name, gid)
 
@@ -451,9 +497,28 @@ class RSpaceFSBase(AbstractFileSystem):
         path = self._strip_protocol(path)
         return self._listing(path)
 
+    @overload
     def ls(
-        self, path: str, detail: bool = True, refresh: bool = False, **kwargs
-    ) -> list:
+        self,
+        path: str,
+        detail: Literal[True] = ...,
+        refresh: bool = ...,
+        **kwargs: Any,
+    ) -> list[dict[str, Any]]: ...
+
+    @overload
+    def ls(
+        self, path: str, detail: Literal[False], refresh: bool = ..., **kwargs: Any
+    ) -> list[str]: ...
+
+    @overload
+    def ls(
+        self, path: str, detail: bool, refresh: bool = ..., **kwargs: Any
+    ) -> list[str] | list[dict[str, Any]]: ...
+
+    def ls(
+        self, path: str, detail: bool = True, refresh: bool = False, **kwargs: Any
+    ) -> list[str] | list[dict[str, Any]]:
         path = self._strip_protocol(path)
         out = None if refresh else self.dircache.get(path)
         if out is None:
@@ -567,7 +632,7 @@ class RSpaceFSBase(AbstractFileSystem):
         )
 
     @staticmethod
-    def _find_field(fields: Iterable[Mapping], field_gid: str, owner: str) -> dict:
+    def _find_field(fields: Iterable[dict], field_gid: str, owner: str) -> dict:
         for field in fields:
             if field.get("globalId") == field_gid:
                 return field
@@ -625,7 +690,7 @@ class RSpaceFSBase(AbstractFileSystem):
 
     # ------------------------------------------------------------ info
 
-    def info(self, path: str, **kwargs) -> dict:
+    def info(self, path: str, **kwargs: Any) -> dict:
         path = self._strip_protocol(path)
         entry = self._info_of(path, self._resolve(path))
         entry["name"] = path
@@ -655,7 +720,9 @@ class RSpaceFSBase(AbstractFileSystem):
     #: is allowed, which is how Galaxy sends a ``[``).
     _GALAXY_SEARCH = re.compile(r"^(?P<dir>[^*?]*?)/?\*(?P<text>[^*?/]+)\*$", re.S)
 
-    def glob(self, path: str, maxdepth: int | None = None, **kwargs):
+    def glob(
+        self, path: str, maxdepth: int | None = None, **kwargs: Any
+    ) -> list[str] | dict[str, dict[str, Any]]:
         """fsspec glob, with one special case: the ``<dir>/*<text>*`` pattern a search box
         sends (Galaxy builds exactly this) is answered by one listing of ``<dir>`` and a
         case-insensitive substring match on the last segment, in listing order. fsspec's
@@ -692,7 +759,7 @@ class RSpaceFSBase(AbstractFileSystem):
         # any file the key can read, or a server error for one that does not exist.
         if paths.parse_segment(paths.last_segment(path))[0] is not None:
             self._placed_file(path, target)
-        return target.gid[2:]
+        return target.require_gid()[2:]
 
     def _placed_file(self, path: str, target: Target) -> dict:
         """The record of the file ``target`` as the directory ``path`` reaches it through holds
@@ -711,13 +778,17 @@ class RSpaceFSBase(AbstractFileSystem):
         """Stream the file at ``path`` into the open binary ``file``."""
         self._download(self._file_id(self._strip_protocol(path)), file, chunk_size)
 
-    def upload_fileobj(self, path: str, file: BinaryIO, **options: Any):
+    def upload_fileobj(self, path: str, file: BinaryIO, **options: Any) -> object:
         """Write the open binary ``file`` to the file at ``path``: the last segment is the name
         to give it and its parent is the container to put it in. Branches implement it."""
         raise NotImplementedError(f"{type(self).__name__} cannot upload")
 
     def cat_file(
-        self, path: str, start: int | None = None, end: int | None = None, **kwargs
+        self,
+        path: str,
+        start: int | None = None,
+        end: int | None = None,
+        **kwargs: Any,
     ) -> bytes:
         buffer = io.BytesIO()
         self.download_fileobj(path, buffer)
@@ -725,7 +796,12 @@ class RSpaceFSBase(AbstractFileSystem):
         return data[start:end] if (start is not None or end is not None) else data
 
     def get_file(
-        self, rpath: str, lpath, callback=None, outfile=None, **kwargs
+        self,
+        rpath: str,
+        lpath: LocalPath | BinaryIO,
+        callback: object = None,
+        outfile: object = None,
+        **kwargs: Any,
     ) -> None:
         """Download straight into the local file, without the whole-file buffer ``open`` needs."""
         if isinstance(lpath, (str, bytes)) or hasattr(lpath, "__fspath__"):
@@ -739,7 +815,12 @@ class RSpaceFSBase(AbstractFileSystem):
             self.download_fileobj(rpath, lpath)
 
     def put_file(
-        self, lpath, rpath: str, callback=None, mode: str = "overwrite", **kwargs
+        self,
+        lpath: LocalPath,
+        rpath: str,
+        callback: object = None,
+        mode: str = "overwrite",
+        **kwargs: Any,
     ) -> None:
         """Upload the local file as the RSpace file at ``rpath``."""
         if os.path.isdir(lpath):
@@ -754,11 +835,11 @@ class RSpaceFSBase(AbstractFileSystem):
         self,
         path: str,
         mode: str = "rb",
-        block_size=None,
+        block_size: int | None = None,
         autocommit: bool = True,
-        cache_options=None,
-        **kwargs,
-    ):
+        cache_options: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> BinaryIO:
         """Reads buffer the whole file (RSpace serves no byte ranges). Writes buffer until the
         file is closed, or until the transaction commits, and upload in one request."""
         path = self._strip_protocol(path)
@@ -783,9 +864,11 @@ class RSpaceFSBase(AbstractFileSystem):
         'New'; a bare global ID is refused because it names nothing to create."""
         segment = paths.last_segment(path)
         gid, label = paths.parse_segment(segment)
-        if gid is not None and label is None:
+        if gid is None:
+            return RSpaceFSBase._parent(path), segment
+        if label is None:
             raise ValueError(f"{path!r}: mkdir takes a folder name, not a global ID")
-        return RSpaceFSBase._parent(path), label if gid is not None else segment
+        return RSpaceFSBase._parent(path), label
 
     def _create_folder(
         self,
@@ -831,7 +914,7 @@ class RSpaceFSBase(AbstractFileSystem):
 
     # ------------------------------------------------------------ mutations (defaults)
 
-    def mkdir(self, path: str, create_parents: bool = True, **kwargs) -> None:
+    def mkdir(self, path: str, create_parents: bool = True, **kwargs: Any) -> None:
         raise NotImplementedError(f"{type(self).__name__} cannot create directories")
 
     def makedirs(self, path: str, exist_ok: bool = False) -> None:
@@ -851,7 +934,12 @@ class RSpaceFSBase(AbstractFileSystem):
     def rm_file(self, path: str) -> None:
         raise NotImplementedError(f"{type(self).__name__} cannot delete files")
 
-    def rm(self, path, recursive: bool = False, maxdepth: int | None = None) -> None:
+    def rm(
+        self,
+        path: str | Iterable[str],
+        recursive: bool = False,
+        maxdepth: int | None = None,
+    ) -> None:
         """Remove files and empty directories. Recursive removal is refused: RSpace records
         are not something a filesystem should delete wholesale."""
         if recursive:
@@ -869,7 +957,7 @@ class RSpaceFSBase(AbstractFileSystem):
             f"{path!r}: the Gallery holds the files, it cannot link to them"
         )
 
-    def cp_file(self, path1: str, path2: str, **kwargs) -> None:
+    def cp_file(self, path1: str, path2: str, **kwargs: Any) -> None:
         """Copy a file within this filesystem by downloading and uploading it."""
         path1, path2 = self._strip_protocol(path1), self._strip_protocol(path2)
         self._require_writable(path2)
@@ -894,7 +982,7 @@ class RSpaceFSBase(AbstractFileSystem):
         path2: str,
         recursive: bool = False,
         maxdepth: int | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         self._require_writable(path2)
         self._require_movable(path1, recursive)
